@@ -1,12 +1,12 @@
 import React, {useState} from 'react';
 import {
-  AlertCircle,
   BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
   Copy,
-  RefreshCw,
+  Info,
+  RotateCcw,
 } from 'lucide-react';
 import {ChatMessage, RetrievedSource} from '../types/rag';
 import {MarkdownRenderer} from './MarkdownRenderer';
@@ -28,8 +28,8 @@ export const MessageItem: React.FC<MessageItemProps> = ({
 
   if (message.role === 'user') {
     return (
-      <div className="flex justify-end py-3">
-        <div className="max-w-[80%] rounded-2xl bg-slate-900 dark:bg-blue-600 px-4 py-2.5 text-[15px] leading-relaxed text-white">
+      <div className="pt-6 pb-2">
+        <div className="rounded-xl bg-[#EFECE5] dark:bg-stone-900 px-4 py-3 text-[15px] font-medium leading-relaxed text-stone-900 dark:text-stone-100">
           <p className="whitespace-pre-wrap">{message.content}</p>
         </div>
       </div>
@@ -54,13 +54,13 @@ export const MessageItem: React.FC<MessageItemProps> = ({
           <button
             type="button"
             onClick={() => setShowThinking((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
           >
             {showThinking ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-            <span>Reasoning</span>
+            <span>Notes</span>
           </button>
           {showThinking && (
-            <div className="mt-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
+            <div className="mt-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-100/60 dark:bg-stone-900/50 px-3.5 py-2.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400 whitespace-pre-wrap">
               {message.thinking}
             </div>
           )}
@@ -68,9 +68,9 @@ export const MessageItem: React.FC<MessageItemProps> = ({
       )}
 
       {message.retrievalOnly && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>Assistant summary is offline. Showing matching sections from college documents.</span>
+        <div className="flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-100/70 dark:bg-stone-900 px-3.5 py-2.5 text-xs text-stone-700 dark:text-stone-300">
+          <Info className="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" />
+          <span>Showing matching pages directly from the MCA handbook.</span>
         </div>
       )}
 
@@ -80,22 +80,22 @@ export const MessageItem: React.FC<MessageItemProps> = ({
         </div>
       ) : (
         message.content && (
-          <div className="text-slate-800 dark:text-slate-200">
+          <div className="text-stone-800 dark:text-stone-200">
             <MarkdownRenderer content={message.content} />
             {isStreaming && (
-              <span className="ml-1 inline-block h-4 w-1.5 align-middle bg-blue-600 dark:bg-blue-400 animate-pulse" />
+              <span className="ml-1 inline-block h-4 w-1.5 align-middle bg-[#1B4D3E] dark:bg-emerald-400 animate-pulse" />
             )}
           </div>
         )
       )}
 
-      {/* Compact Source Strip with On-Demand Excerpt Viewer */}
+      {/* Referenced Handbook Sections */}
       {message.sources && message.sources.length > 0 && (
-        <div className="pt-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-500 dark:text-slate-400">
+        <div className="pt-2 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-stone-500 dark:text-stone-400">
               <BookOpen className="h-3.5 w-3.5" />
-              <span>Sources:</span>
+              <span>From the handbook:</span>
             </span>
             {message.sources.map((src) => {
               const isOpen = activeSourceIndex === src.index;
@@ -106,30 +106,28 @@ export const MessageItem: React.FC<MessageItemProps> = ({
                   onClick={() =>
                     setActiveSourceIndex(isOpen ? null : src.index)
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer ${
                     isOpen
-                      ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-medium'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      ? 'bg-[#1B4D3E]/10 dark:bg-emerald-900/40 text-[#1B4D3E] dark:text-emerald-300 font-medium'
+                      : 'text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 underline decoration-stone-300 dark:decoration-stone-700 underline-offset-4'
                   }`}
                 >
-                  <span className="font-mono text-[11px] text-blue-600 dark:text-blue-400">
-                    {src.index}
-                  </span>
-                  <span className="truncate max-w-[200px]">{src.section}</span>
+                  <span className="font-mono text-[11px]">{src.index}.</span>
+                  <span className="truncate max-w-[220px]">{src.section}</span>
                 </button>
               );
             })}
           </div>
 
           {selectedSource && (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+            <div className="rounded-lg border border-stone-200 dark:border-stone-800 bg-[#F4F2EC]/70 dark:bg-stone-900/70 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
+                <span className="font-semibold text-stone-900 dark:text-stone-100 truncate">
                   {selectedSource.title}
                 </span>
                 <span className="shrink-0">{selectedSource.category}</span>
               </div>
-              <div className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+              <div className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                 <MarkdownRenderer content={selectedSource.excerpt} />
               </div>
             </div>
@@ -138,23 +136,23 @@ export const MessageItem: React.FC<MessageItemProps> = ({
       )}
 
       {!isStreaming && message.content && (
-        <div className="flex items-center gap-2 pt-0.5">
+        <div className="flex items-center gap-2 pt-1">
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 transition-colors cursor-pointer"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-[#1B4D3E] dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
           {onRegenerate && (
             <button
               type="button"
               onClick={onRegenerate}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 transition-colors cursor-pointer"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Retry</span>
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Ask again</span>
             </button>
           )}
         </div>
