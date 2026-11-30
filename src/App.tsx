@@ -35,7 +35,7 @@ const THEME_KEY = 'mca_rag_theme_v1';
 function createEmptyConversation(category: CategoryFilter = 'All'): Conversation {
   return {
     id: `conv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    title: 'New question',
+    title: 'New Chat',
     category,
     messages: [],
     updatedAt: Date.now(),

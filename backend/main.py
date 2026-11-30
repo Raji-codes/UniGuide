@@ -17,6 +17,7 @@ from rag_engine import (
     get_collection,
     infer_category,
     list_indexed_documents,
+    ocr_image_with_gemma,
     retrieve_sources,
     stream_rag_chat,
     upsert_document,
@@ -109,19 +110,31 @@ async def ingest_file(
     file: UploadFile = File(...),
     category: Optional[str] = Form(default=None),
     title: Optional[str] = Form(default=None),
+    model: Optional[str] = Form(default=None),
 ):
     filename = file.filename or "document.txt"
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
+    ocr_model = model.strip() if model and model.strip() else DEFAULT_CHAT_MODEL
     lower_name = filename.lower()
-    if lower_name.endswith(".pdf"):
-        text = extract_text_from_pdf(raw_bytes)
-    elif lower_name.endswith((".md", ".txt", ".csv")):
-        text = raw_bytes.decode("utf-8", errors="ignore")
-    else:
-        raise HTTPException(status_code=400, detail="Supported formats: .pdf, .md, .txt")
+    try:
+        if lower_name.endswith(".pdf"):
+            text = extract_text_from_pdf(raw_bytes, model=ocr_model)
+        elif lower_name.endswith((".png", ".jpg", ".jpeg", ".webp")):
+            text = ocr_image_with_gemma(raw_bytes, model=ocr_model)
+        elif lower_name.endswith((".md", ".txt", ".csv")):
+            text = raw_bytes.decode("utf-8", errors="ignore")
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Supported formats: .pdf, .png, .jpg, .jpeg, .webp, .md, .txt, .csv",
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
     if len(text.strip()) < 10:
         raise HTTPException(status_code=400, detail="Could not extract readable text from file.")

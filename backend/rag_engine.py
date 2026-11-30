@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 import os
 import re
@@ -136,15 +138,74 @@ def chunk_markdown_text(text: str, max_chars: int = 750, overlap_chars: int = 12
     return chunks
 
 
-def extract_text_from_pdf(file_bytes: bytes) -> str:
-    import io
+def ocr_image_with_gemma(image_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) -> str:
+    """Uses local Ollama Gemma multimodal vision to transcribe text from an image."""
+    b64 = base64.b64encode(image_bytes).decode("utf-8")
+    payload = {
+        "model": model or DEFAULT_CHAT_MODEL,
+        "stream": False,
+        "options": {"temperature": 0.0, "num_ctx": 8192},
+        "messages": [
+            {
+                "role": "user",
+                "content": (
+                    "Transcribe all visible text from this college document or notice image verbatim into clean Markdown. "
+                    "Preserve headings, bullet points, dates, course codes, room numbers, and tables accurately. "
+                    "Output only the transcribed document text with no extra commentary."
+                ),
+                "images": [b64],
+            }
+        ],
+    }
+    try:
+        with httpx.Client(timeout=120.0) as client:
+            resp = client.post(f"{OLLAMA_BASE_URL}/api/chat", json=payload)
+            if resp.status_code != 200:
+                raise RuntimeError(f"Ollama OCR returned {resp.status_code}: {resp.text}")
+            data = resp.json()
+            return ((data.get("message") or {}).get("content") or "").strip()
+    except httpx.ConnectError as exc:
+        raise RuntimeError(
+            f"Cannot connect to Ollama at {OLLAMA_BASE_URL} for OCR. Make sure Ollama is running."
+        ) from exc
 
+
+def extract_text_from_pdf(file_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) -> str:
     reader = PdfReader(io.BytesIO(file_bytes))
-    pages = []
-    for idx, page in enumerate(reader.pages, start=1):
-        extracted = (page.extract_text() or "").strip()
-        if extracted:
-            pages.append(f"## Page {idx}\n{extracted}")
+    fitz_doc = None
+    pages: List[str] = []
+
+    try:
+        for idx, page in enumerate(reader.pages, start=1):
+            extracted = (page.extract_text() or "").strip()
+            if len(extracted) >= 30:
+                pages.append(f"## Page {idx}\n{extracted}")
+                continue
+
+            # Page appears to be scanned / image-only: render via PyMuPDF and OCR with Gemma Vision
+            if fitz_doc is None:
+                try:
+                    import fitz  # PyMuPDF
+                except ImportError as exc:
+                    if extracted:
+                        pages.append(f"## Page {idx}\n{extracted}")
+                        continue
+                    raise RuntimeError(
+                        "Scanned PDF detected, but pymupdf is not installed. Run: pip install -r requirements.txt"
+                    ) from exc
+                fitz_doc = fitz.open(stream=file_bytes, filetype="pdf")
+
+            pix = fitz_doc[idx - 1].get_pixmap(dpi=200)
+            png_bytes = pix.tobytes("png")
+            ocr_text = ocr_image_with_gemma(png_bytes, model=model)
+            if ocr_text:
+                pages.append(f"## Page {idx} (OCR)\n{ocr_text}")
+            elif extracted:
+                pages.append(f"## Page {idx}\n{extracted}")
+    finally:
+        if fitz_doc is not None:
+            fitz_doc.close()
+
     return "\n\n".join(pages)
 
 

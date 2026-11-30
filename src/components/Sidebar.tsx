@@ -58,7 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1B4D3E] dark:bg-emerald-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-[#153D31] dark:hover:bg-emerald-600 transition-colors whitespace-nowrap cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          <span>New question</span>
+          <span>New Chat</span>
         </button>
 
         <nav className="pt-1 space-y-0.5">

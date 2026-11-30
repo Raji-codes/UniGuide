@@ -188,6 +188,50 @@ export async function ingestTextDocument(
   };
 }
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function ocrImageDirectWithOllama(
+  ollamaUrl: string,
+  model: string,
+  file: File,
+): Promise<string> {
+  const b64 = await fileToBase64(file);
+  const res = await fetch(`${ollamaUrl.replace(/\/$/, '')}/api/chat`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      model: model || 'gemma4',
+      stream: false,
+      options: {temperature: 0.0, num_ctx: 8192},
+      messages: [
+        {
+          role: 'user',
+          content:
+            'Transcribe all visible text from this college document or notice image verbatim into clean Markdown. Preserve headings, bullet points, dates, course codes, room numbers, and tables accurately. Output only the transcribed document text.',
+          images: [b64],
+        },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(errText || `Ollama OCR failed (${res.status}).`);
+  }
+  const data = await res.json();
+  return String(data.message?.content || '').trim();
+}
+
 export async function ingestFileDocument(
   settings: RagSettings,
   fastapiReachable: boolean,
@@ -200,13 +244,20 @@ export async function ingestFileDocument(
     formData.append('file', file);
     if (category) formData.append('category', category);
     if (title) formData.append('title', title);
+    if (settings.model) formData.append('model', settings.model);
 
     const res = await fetch(`${settings.fastapiUrl.replace(/\/$/, '')}/api/ingest/file`, {
       method: 'POST',
       body: formData,
     });
     if (!res.ok) {
-      const detail = await res.text();
+      let detail = '';
+      try {
+        const errJson = await res.json();
+        detail = errJson.detail || '';
+      } catch {
+        detail = await res.text().catch(() => '');
+      }
       throw new Error(detail || `File upload failed (${res.status})`);
     }
     const data = await res.json();
@@ -219,12 +270,19 @@ export async function ingestFileDocument(
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.pdf')) {
     throw new Error(
-      'PDF extraction requires the FastAPI backend (pypdf + ChromaDB). Start the backend or upload .md / .txt files.',
+      'PDF extraction and scanned-PDF OCR require the FastAPI backend to be running locally.',
     );
   }
-  const text = await file.text();
+
+  let text = '';
+  if (/\.(png|jpe?g|webp)$/.test(lower)) {
+    text = await ocrImageDirectWithOllama(settings.ollamaUrl, settings.model, file);
+  } else {
+    text = await file.text();
+  }
+
   if (text.trim().length < 10) {
-    throw new Error('The selected file does not contain enough readable text.');
+    throw new Error('Could not extract readable text from the selected file.');
   }
   const resolvedTitle = title?.trim() || file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
   const created = addLocalCustomDocument(resolvedTitle, category || 'Notices', text, file.name);

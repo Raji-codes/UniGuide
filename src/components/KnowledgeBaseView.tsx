@@ -140,7 +140,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,.md,.txt,.csv"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt,.csv"
             onChange={handleFileUpload}
             className="hidden"
           />
@@ -151,7 +151,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
             className="inline-flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100/70 dark:hover:bg-stone-800 whitespace-nowrap cursor-pointer disabled:opacity-50"
           >
             <FolderUp className="h-3.5 w-3.5" />
-            <span>Upload file</span>
+            <span>{busy ? 'Reading...' : 'Upload file'}</span>
           </button>
           <button
             type="button"
