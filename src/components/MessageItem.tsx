@@ -15,14 +15,12 @@ interface MessageItemProps {
   message: ChatMessage;
   isStreaming?: boolean;
   onRegenerate?: () => void;
-  onOpenSetup?: () => void;
 }
 
 export const MessageItem: React.FC<MessageItemProps> = ({
   message,
   isStreaming,
   onRegenerate,
-  onOpenSetup,
 }) => {
   const [copied, setCopied] = useState(false);
   const [showThinking, setShowThinking] = useState(false);
@@ -70,20 +68,9 @@ export const MessageItem: React.FC<MessageItemProps> = ({
       )}
 
       {message.retrievalOnly && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
-          <span className="inline-flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            <span>Local Gemma model is offline. Showing matching sections from college documents.</span>
-          </span>
-          {onOpenSetup && (
-            <button
-              type="button"
-              onClick={onOpenSetup}
-              className="font-semibold underline underline-offset-2 hover:opacity-80 whitespace-nowrap cursor-pointer"
-            >
-              Connect Ollama
-            </button>
-          )}
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>Assistant summary is offline. Showing matching sections from college documents.</span>
         </div>
       )}
 

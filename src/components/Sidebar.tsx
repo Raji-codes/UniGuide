@@ -3,11 +3,10 @@ import {
   BookOpen,
   MessageSquare,
   Plus,
-  Settings,
   Trash2,
   X,
 } from 'lucide-react';
-import {BackendStatus, Conversation} from '../types/rag';
+import {Conversation} from '../types/rag';
 
 interface SidebarProps {
   activeTab: 'assistant' | 'knowledge';
@@ -17,8 +16,6 @@ interface SidebarProps {
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
-  status: BackendStatus;
-  onOpenSettings: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -31,18 +28,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectConversation,
   onNewConversation,
   onDeleteConversation,
-  status,
-  onOpenSettings,
   mobileOpen,
   onCloseMobile,
 }) => {
-  const isConnected = status.activeEngine !== 'retrieval-only';
-
   const sidebarContent = (
     <div className="flex h-full w-64 flex-col border-r border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <div className="flex h-14 items-center justify-between px-4">
         <span className="text-[15px] font-bold tracking-tight whitespace-nowrap shrink-0">
-          MCA Assistant
+          UniGuide
         </span>
         <button
           type="button"
@@ -151,31 +144,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </div>
         )}
-      </div>
-
-      <div className="border-t border-slate-200 dark:border-slate-800 p-3">
-        <button
-          type="button"
-          onClick={() => {
-            onOpenSettings();
-            onCloseMobile();
-          }}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-900 transition-colors cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Settings className="h-4 w-4 text-slate-500" />
-            <span>Model & Setup</span>
-          </span>
-          <span
-            className={
-              isConnected
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-amber-600 dark:text-amber-400'
-            }
-          >
-            {isConnected ? 'Ready' : 'Offline'}
-          </span>
-        </button>
       </div>
     </div>
   );

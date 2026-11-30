@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import {KnowledgeBaseView} from './components/KnowledgeBaseView';
 import {MessageItem} from './components/MessageItem';
-import {SettingsModal} from './components/SettingsModal';
 import {Sidebar} from './components/Sidebar';
 import {MCA_CATEGORIES, STARTER_PROMPTS} from './data/mcaKnowledgeBase';
 import {
@@ -94,7 +93,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'assistant' | 'knowledge'>('assistant');
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('All');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [settings, setSettings] = useState<RagSettings>(loadInitialSettings);
   const [conversations, setConversations] = useState<Conversation[]>(loadInitialConversations);
@@ -110,7 +108,6 @@ export default function App() {
     availableModels: [],
     activeEngine: 'retrieval-only',
   });
-  const [testingConn, setTestingConn] = useState(false);
 
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
@@ -135,24 +132,19 @@ export default function App() {
     conversations.find((c) => c.id === activeConversationId) || conversations[0];
 
   const refreshStatusAndDocs = useCallback(async (currentSettings: RagSettings) => {
-    setTestingConn(true);
-    try {
-      const nextStatus = await probeConnections(currentSettings);
-      setStatus(nextStatus);
-      if (nextStatus.availableModels.length > 0) {
-        const preferred = pickPreferredGemmaModel(
-          nextStatus.availableModels,
-          currentSettings.model,
-        );
-        if (preferred !== currentSettings.model && !nextStatus.availableModels.includes(currentSettings.model)) {
-          setSettings((prev) => ({...prev, model: preferred}));
-        }
+    const nextStatus = await probeConnections(currentSettings);
+    setStatus(nextStatus);
+    if (nextStatus.availableModels.length > 0) {
+      const preferred = pickPreferredGemmaModel(
+        nextStatus.availableModels,
+        currentSettings.model,
+      );
+      if (preferred !== currentSettings.model && !nextStatus.availableModels.includes(currentSettings.model)) {
+        setSettings((prev) => ({...prev, model: preferred}));
       }
-      const docs = await fetchKnowledgeDocuments(currentSettings, nextStatus.fastapiReachable);
-      setDocuments(docs);
-    } finally {
-      setTestingConn(false);
     }
+    const docs = await fetchKnowledgeDocuments(currentSettings, nextStatus.fastapiReachable);
+    setDocuments(docs);
   }, []);
 
   useEffect(() => {
@@ -386,8 +378,6 @@ export default function App() {
         onSelectConversation={(id) => setActiveConversationId(id)}
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
-        status={status}
-        onOpenSettings={() => setSettingsOpen(true)}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -405,19 +395,11 @@ export default function App() {
               <Menu className="h-5 w-5" />
             </button>
             <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-              {activeTab === 'assistant' ? 'Ask MCA Assistant' : 'College Documents'}
+              {activeTab === 'assistant' ? 'Ask UniGuide' : 'College Documents'}
             </span>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="rounded-lg px-2.5 py-1.5 font-mono text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
-            >
-              {settings.model}
-            </button>
-
             <button
               type="button"
               onClick={() => setDark((prev) => !prev)}
@@ -482,7 +464,6 @@ export default function App() {
                       onRegenerate={
                         msg.role === 'assistant' ? () => handleRegenerate(idx) : undefined
                       }
-                      onOpenSetup={() => setSettingsOpen(true)}
                     />
                   ))}
                   <div ref={messagesEndRef} />
@@ -546,16 +527,6 @@ export default function App() {
           </main>
         )}
       </div>
-
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        settings={settings}
-        onUpdateSettings={setSettings}
-        status={status}
-        onTestConnections={() => refreshStatusAndDocs(settings)}
-        testing={testingConn}
-      />
     </div>
   );
 }
