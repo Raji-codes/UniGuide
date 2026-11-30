@@ -1,0 +1,6 @@
+{
+  "name": "MCA Knowledge Assistant",
+  "description": "Offline RAG College Knowledge Assistant using Ollama, Gemma, FastAPI, React, and ChromaDB for MCA syllabus, timetables, notices, attendance, and placements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
