@@ -1,3 +1,5 @@
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   BackendStatus,
   CategoryFilter,
@@ -15,6 +17,8 @@ import {
   getLocalKnowledgeDocuments,
   retrieveLocalSources,
 } from './localVectorStore';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export function getDefaultOllamaUrl(): string {
   if (typeof window !== 'undefined') {
@@ -201,12 +205,11 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-async function ocrImageDirectWithOllama(
+async function ocrBase64WithOllama(
   ollamaUrl: string,
   model: string,
-  file: File,
+  b64: string,
 ): Promise<string> {
-  const b64 = await fileToBase64(file);
   const res = await fetch(`${ollamaUrl.replace(/\/$/, '')}/api/chat`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -232,6 +235,71 @@ async function ocrImageDirectWithOllama(
   return String(data.message?.content || '').trim();
 }
 
+async function ocrImageDirectWithOllama(
+  ollamaUrl: string,
+  model: string,
+  file: File,
+): Promise<string> {
+  const b64 = await fileToBase64(file);
+  return ocrBase64WithOllama(ollamaUrl, model, b64);
+}
+
+async function extractPdfInBrowser(
+  file: File,
+  ollamaUrl: string,
+  model: string,
+): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const pdfDoc = await pdfjsLib.getDocument({data: buffer}).promise;
+  const pages: string[] = [];
+
+  for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+    const page = await pdfDoc.getPage(pageNum);
+    const textContent = await page.getTextContent();
+    const extracted = textContent.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (extracted.length >= 30) {
+      pages.push(`## Page ${pageNum}\n${extracted}`);
+      continue;
+    }
+
+    // Scanned or image-only PDF page: render to canvas and transcribe via Gemma 4 Vision
+    const viewport = page.getViewport({scale: 1.8});
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      await page.render({canvas, canvasContext: ctx, viewport}).promise;
+      const dataUrl = canvas.toDataURL('image/png');
+      const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      try {
+        const ocrText = await ocrBase64WithOllama(ollamaUrl, model, b64);
+        if (ocrText) {
+          pages.push(`## Page ${pageNum} (OCR)\n${ocrText}`);
+          continue;
+        }
+      } catch {
+        if (!extracted) {
+          throw new Error(
+            'This PDF appears to be scanned. Make sure Ollama is running with Gemma 4 so UniGuide can read scanned pages.',
+          );
+        }
+      }
+    }
+
+    if (extracted) {
+      pages.push(`## Page ${pageNum}\n${extracted}`);
+    }
+  }
+
+  return pages.join('\n\n');
+}
+
 export async function ingestFileDocument(
   settings: RagSettings,
   fastapiReachable: boolean,
@@ -239,7 +307,21 @@ export async function ingestFileDocument(
   category?: DocCategory,
   title?: string,
 ): Promise<{ok: boolean; message: string}> {
-  if (fastapiReachable) {
+  let useFastApi = fastapiReachable;
+  if (!useFastApi) {
+    try {
+      const probe = await fetchWithTimeout(
+        `${settings.fastapiUrl.replace(/\/$/, '')}/api/health`,
+        {},
+        1200,
+      );
+      useFastApi = probe.ok;
+    } catch {
+      useFastApi = false;
+    }
+  }
+
+  if (useFastApi) {
     const formData = new FormData();
     formData.append('file', file);
     if (category) formData.append('category', category);
@@ -268,14 +350,10 @@ export async function ingestFileDocument(
   }
 
   const lower = file.name.toLowerCase();
-  if (lower.endsWith('.pdf')) {
-    throw new Error(
-      'PDF extraction and scanned-PDF OCR require the FastAPI backend to be running locally.',
-    );
-  }
-
   let text = '';
-  if (/\.(png|jpe?g|webp)$/.test(lower)) {
+  if (lower.endsWith('.pdf')) {
+    text = await extractPdfInBrowser(file, settings.ollamaUrl, settings.model);
+  } else if (/\.(png|jpe?g|webp)$/.test(lower)) {
     text = await ocrImageDirectWithOllama(settings.ollamaUrl, settings.model, file);
   } else {
     text = await file.text();
