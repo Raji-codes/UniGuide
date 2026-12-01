@@ -26,27 +26,27 @@ export interface StarterPrompt {
 export const STARTER_PROMPTS: StarterPrompt[] = [
   {
     category: 'Syllabus',
-    label: 'Semester II Core & Credits',
+    label: 'Sem II Syllabus',
     question: 'What are the core subjects, course codes, and credit distribution in MCA Semester II?',
   },
   {
     category: 'Timetable',
-    label: 'Wednesday Lab & Classes',
+    label: 'Class Timetable',
     question: 'Show the Wednesday class and lab schedule for MCA Semester I and Semester III.',
   },
   {
     category: 'Notices',
-    label: 'Exam Form & Mini-Project Deadlines',
+    label: 'Exam Notices',
     question: 'What are the submission deadlines for end-semester exam forms and the Semester III mini-project viva?',
   },
   {
     category: 'Attendance',
-    label: 'Condonation & Detention Rules',
+    label: 'Attendance Rules',
     question: 'What is the minimum attendance rule, medical condonation limit, and detention threshold?',
   },
   {
     category: 'Placements',
-    label: 'CGPA, Backlogs & Dream Offers',
+    label: 'Placements',
     question: 'What are the CGPA and backlog eligibility rules for placements, and how does the Dream offer upgrade work?',
   },
 ];

@@ -422,32 +422,24 @@ export default function App() {
           <main className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 overflow-y-auto px-4 sm:px-6">
               {activeConversation && activeConversation.messages.length === 0 ? (
-                <div className="mx-auto flex h-full max-w-2xl flex-col justify-center py-10">
+                <div className="mx-auto flex h-full max-w-xl flex-col justify-center py-12">
                   <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 [text-wrap:balance]">
-                    Your MCA handbook, without the digging.
+                    What would you like to know?
                   </h1>
-                  <p className="mt-3 text-[15px] leading-relaxed text-stone-600 dark:text-stone-400 max-w-xl">
-                    Look up semester subjects, lab timings, exam circulars, attendance rules, and placement criteria in seconds.
+                  <p className="mt-2.5 text-[15px] text-stone-500 dark:text-stone-400">
+                    Syllabus, timetables, notices, attendance, and placements.
                   </p>
 
-                  {/* Editorial Quick-Ask Index */}
-                  <div className="mt-8 border-t border-stone-200 dark:border-stone-800 divide-y divide-stone-200 dark:divide-stone-800">
+                  <div className="mt-7 flex flex-wrap gap-2">
                     {STARTER_PROMPTS.map((item) => (
                       <button
                         key={item.category}
                         type="button"
                         onClick={() => submitQuestion(item.question, item.category)}
-                        className="group flex w-full items-center justify-between gap-4 py-3 text-left hover:px-2 hover:bg-stone-100/70 dark:hover:bg-stone-900/60 transition-all cursor-pointer rounded-md"
+                        className="inline-flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-[#1B4D3E] dark:hover:border-emerald-600 hover:text-[#1B4D3E] dark:hover:text-emerald-300 transition-colors whitespace-nowrap cursor-pointer"
                       >
-                        <div className="min-w-0 flex-1">
-                          <span className="text-sm font-medium text-stone-900 dark:text-stone-100">
-                            {item.question}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 shrink-0 text-xs text-stone-500 dark:text-stone-400">
-                          <span className="hidden sm:inline">{item.category}</span>
-                          <ArrowRight className="h-3.5 w-3.5 text-stone-400 group-hover:text-[#1B4D3E] dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
-                        </div>
+                        <span>{item.label}</span>
+                        <ArrowRight className="h-3 w-3 opacity-60" />
                       </button>
                     ))}
                   </div>

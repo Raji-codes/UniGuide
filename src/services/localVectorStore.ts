@@ -8,6 +8,7 @@ import {
 } from '../types/rag';
 
 const CUSTOM_DOCS_STORAGE_KEY = 'mca_rag_custom_docs_v1';
+const DELETED_SEED_DOCS_STORAGE_KEY = 'mca_rag_deleted_seeds_v1';
 
 interface StoredCustomDoc {
   doc_id: string;
@@ -106,10 +107,29 @@ function saveCustomDocs(docs: StoredCustomDoc[]): void {
   localStorage.setItem(CUSTOM_DOCS_STORAGE_KEY, JSON.stringify(docs));
 }
 
+function loadDeletedSeedIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DELETED_SEED_DOCS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDeletedSeedIds(ids: Set<string>): void {
+  localStorage.setItem(DELETED_SEED_DOCS_STORAGE_KEY, JSON.stringify(Array.from(ids)));
+}
+
 export function getLocalKnowledgeDocuments(): KnowledgeDocument[] {
   const customDocs = loadCustomDocs();
+  const deletedSeeds = loadDeletedSeedIds();
   const all = [
-    ...SEED_DOCUMENTS.map((d) => ({...d, isCustom: false})),
+    ...SEED_DOCUMENTS.filter((d) => !deletedSeeds.has(d.doc_id)).map((d) => ({
+      ...d,
+      isCustom: false,
+    })),
     ...customDocs.map((d) => ({...d, isCustom: true})),
   ];
 
@@ -169,9 +189,20 @@ export function addLocalCustomDocument(
 export function deleteLocalCustomDocument(docId: string): boolean {
   const existing = loadCustomDocs();
   const next = existing.filter((d) => d.doc_id !== docId);
-  if (next.length === existing.length) return false;
-  saveCustomDocs(next);
-  return true;
+  if (next.length !== existing.length) {
+    saveCustomDocs(next);
+    return true;
+  }
+
+  const isSeed = SEED_DOCUMENTS.some((d) => d.doc_id === docId);
+  if (isSeed) {
+    const deleted = loadDeletedSeedIds();
+    deleted.add(docId);
+    saveDeletedSeedIds(deleted);
+    return true;
+  }
+
+  return false;
 }
 
 function tokenize(text: string): string[] {

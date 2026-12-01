@@ -289,7 +289,6 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
         <div className="divide-y divide-stone-200 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 overflow-hidden">
           {filteredDocs.map((doc) => {
             const isExpanded = expandedDocId === doc.doc_id;
-            const canDelete = Boolean(doc.isCustom) || status.fastapiReachable;
             const fullContent = doc.chunks.map((c) => c.content).join('\n\n');
 
             return (
@@ -313,17 +312,15 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                     </div>
                   </button>
 
-                  {canDelete && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleDelete(doc.doc_id)}
-                      className="rounded-md p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer"
-                      aria-label={`Remove ${doc.title}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDelete(doc.doc_id)}
+                    className="rounded-md p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
+                    aria-label={`Remove ${doc.title}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
 
                 {isExpanded && (

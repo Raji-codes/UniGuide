@@ -177,7 +177,8 @@ def extract_text_from_pdf(file_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
 
     try:
         for idx, page in enumerate(reader.pages, start=1):
-            extracted = (page.extract_text() or "").strip()
+            raw_extracted = (page.extract_text() or "").strip()
+            extracted = re.sub(r"(?m)^\s*[•●▪◦‣]\s*", "- ", raw_extracted)
             if len(extracted) >= 30:
                 pages.append(f"## Page {idx}\n{extracted}")
                 continue

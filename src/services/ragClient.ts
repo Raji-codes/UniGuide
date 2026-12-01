@@ -93,28 +93,41 @@ export async function probeConnections(settings: RagSettings): Promise<BackendSt
   let ollamaError: string | undefined;
 
   if (!ollamaFromBackend) {
-    try {
-      const tagsRes = await fetchWithTimeout(`${ollamaBase}/api/tags`);
-      if (tagsRes.ok) {
-        const tagsData = await tagsRes.json();
-        ollamaReachable = true;
-        availableModels = Array.isArray(tagsData.models)
-          ? tagsData.models.map((m: {name?: string}) => m.name || '').filter(Boolean)
-          : [];
-        try {
-          const verRes = await fetchWithTimeout(`${ollamaBase}/api/version`, {}, 1500);
-          if (verRes.ok) {
-            const verData = await verRes.json();
-            ollamaVersion = verData.version;
+    const candidateUrls = [ollamaBase];
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+      ollamaBase !== '/local-ollama'
+    ) {
+      candidateUrls.push('/local-ollama');
+    }
+
+    for (const candidate of candidateUrls) {
+      try {
+        const tagsRes = await fetchWithTimeout(`${candidate}/api/tags`);
+        if (tagsRes.ok) {
+          const tagsData = await tagsRes.json();
+          ollamaReachable = true;
+          ollamaError = undefined;
+          availableModels = Array.isArray(tagsData.models)
+            ? tagsData.models.map((m: {name?: string}) => m.name || '').filter(Boolean)
+            : [];
+          try {
+            const verRes = await fetchWithTimeout(`${candidate}/api/version`, {}, 1500);
+            if (verRes.ok) {
+              const verData = await verRes.json();
+              ollamaVersion = verData.version;
+            }
+          } catch {
+            // Version endpoint optional
           }
-        } catch {
-          // Version endpoint optional
+          break;
+        } else {
+          ollamaError = `Ollama returned HTTP ${tagsRes.status}`;
         }
-      } else {
-        ollamaError = `Ollama returned HTTP ${tagsRes.status}`;
+      } catch (err) {
+        ollamaError = err instanceof Error ? err.message : 'Ollama unreachable';
       }
-    } catch (err) {
-      ollamaError = err instanceof Error ? err.message : 'Ollama unreachable';
     }
   }
 
@@ -240,6 +253,74 @@ async function ocrImageDirectWithOllama(
   return ocrBase64WithOllama(ollamaUrl, model, b64);
 }
 
+interface PdfTextItemLike {
+  str?: string;
+  hasEOL?: boolean;
+  transform?: number[];
+  width?: number;
+}
+
+function formatPdfItemsPreservingLines(items: PdfTextItemLike[]): string {
+  const lines: string[] = [];
+  let currentLine = '';
+  let lastY: number | null = null;
+  let lastEndX: number | null = null;
+
+  for (const item of items) {
+    const str = typeof item.str === 'string' ? item.str : '';
+    const y = Array.isArray(item.transform) ? item.transform[5] : null;
+    const x = Array.isArray(item.transform) ? item.transform[4] : null;
+    const width = typeof item.width === 'number' ? item.width : 0;
+
+    if (lastY !== null && y !== null && Math.abs(y - lastY) > 3) {
+      if (currentLine.trim()) {
+        lines.push(currentLine.trim());
+      }
+      currentLine = '';
+      lastEndX = null;
+    }
+
+    if (str) {
+      if (
+        currentLine &&
+        !currentLine.endsWith(' ') &&
+        !str.startsWith(' ') &&
+        lastEndX !== null &&
+        x !== null &&
+        x - lastEndX > 1.5
+      ) {
+        currentLine += ' ';
+      }
+      currentLine += str;
+    }
+
+    if (x !== null) {
+      lastEndX = x + width;
+    }
+    if (y !== null) {
+      lastY = y;
+    }
+
+    if (item.hasEOL) {
+      if (currentLine.trim()) {
+        lines.push(currentLine.trim());
+      }
+      currentLine = '';
+      lastEndX = null;
+    }
+  }
+
+  if (currentLine.trim()) {
+    lines.push(currentLine.trim());
+  }
+
+  return lines
+    .map((line) => line.replace(/^[•●▪◦‣]\s*/, '- '))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function extractPdfInBrowser(
   file: File,
   ollamaUrl: string,
@@ -257,11 +338,9 @@ async function extractPdfInBrowser(
   for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
     const page = await pdfDoc.getPage(pageNum);
     const textContent = await page.getTextContent();
-    const extracted = textContent.items
-      .map((item) => ('str' in item ? item.str : ''))
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const extracted = formatPdfItemsPreservingLines(
+      textContent.items as PdfTextItemLike[],
+    );
 
     if (extracted.length >= 30) {
       pages.push(`## Page ${pageNum}\n${extracted}`);
@@ -376,7 +455,21 @@ export async function removeDocument(
   fastapiReachable: boolean,
   docId: string,
 ): Promise<void> {
-  if (fastapiReachable) {
+  let useFastApi = fastapiReachable;
+  if (!useFastApi) {
+    try {
+      const probe = await fetchWithTimeout(
+        `${settings.fastapiUrl.replace(/\/$/, '')}/api/health`,
+        {},
+        1200,
+      );
+      useFastApi = probe.ok;
+    } catch {
+      useFastApi = false;
+    }
+  }
+
+  if (useFastApi) {
     const res = await fetch(
       `${settings.fastapiUrl.replace(/\/$/, '')}/api/documents/${encodeURIComponent(docId)}`,
       {method: 'DELETE'},
@@ -411,8 +504,13 @@ export async function runRagQuery(
     .slice(-6)
     .map((m) => ({role: m.role, content: m.content}));
 
+  let liveStatus = status;
+  if (liveStatus.activeEngine === 'retrieval-only') {
+    liveStatus = await probeConnections(settings);
+  }
+
   // Mode 1: Full FastAPI + ChromaDB + Ollama Gemma pipeline
-  if (status.activeEngine === 'fastapi-chromadb') {
+  if (liveStatus.activeEngine === 'fastapi-chromadb') {
     const res = await fetch(`${settings.fastapiUrl.replace(/\/$/, '')}/api/chat`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
@@ -421,7 +519,7 @@ export async function runRagQuery(
         question,
         history: cleanHistory,
         category: category === 'All' ? null : category,
-        model: settings.model,
+        model: pickPreferredGemmaModel(liveStatus.availableModels, settings.model),
         top_k: settings.topK,
         temperature: settings.temperature,
       }),
@@ -479,7 +577,7 @@ export async function runRagQuery(
   const sources = retrieveLocalSources(question, category, settings.topK);
 
   // Mode 2: Direct Browser -> Local Ollama (Gemma) with local RAG grounding
-  if (status.activeEngine === 'direct-ollama') {
+  if (liveStatus.activeEngine === 'direct-ollama') {
     callbacks.onSources(sources);
 
     const contextBlock =
@@ -493,20 +591,27 @@ export async function runRagQuery(
             .join('\n\n---\n\n');
 
     const systemPrompt =
-      `You are the offline MCA College Knowledge Assistant. Answer the student's question accurately and concisely using ONLY the retrieved college documents below.\n` +
+      `You are UniGuide, the offline MCA College Knowledge Assistant. Answer the student's question accurately and concisely using ONLY the retrieved college documents below.\n` +
       `Rules:\n` +
-      `1. Cite supporting facts inline using [Source 1], [Source 2], etc.\n` +
-      `2. If the retrieved context does not contain the answer, state clearly what is missing rather than guessing.\n` +
-      `3. Format schedules, subject codes, deadlines, and rules cleanly in Markdown.\n\n` +
+      `1. Format key dates, rules, subjects, and action items cleanly using Markdown bullet points (- ) or numbered lists.\n` +
+      `2. Cite supporting facts inline using [Source 1], [Source 2], etc.\n` +
+      `3. If the retrieved context does not contain the answer, state clearly what is missing rather than guessing.\n\n` +
       `RETRIEVED COLLEGE DOCUMENTS:\n${contextBlock}`;
 
+    const activeModel = pickPreferredGemmaModel(liveStatus.availableModels, settings.model);
+    const ollamaEndpoint =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? '/local-ollama'
+        : settings.ollamaUrl.replace(/\/$/, '');
+
     const started = performance.now();
-    const res = await fetch(`${settings.ollamaUrl.replace(/\/$/, '')}/api/chat`, {
+    const res = await fetch(`${ollamaEndpoint}/api/chat`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       signal,
       body: JSON.stringify({
-        model: settings.model,
+        model: activeModel,
         stream: true,
         options: {
           temperature: settings.temperature,

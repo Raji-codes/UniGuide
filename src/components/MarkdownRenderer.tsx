@@ -190,10 +190,10 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({content}) => 
       continue;
     }
 
-    if (line.match(/^\s*[-*]\s+/)) {
+    if (line.match(/^\s*([-*•●▪◦])\s+/)) {
       const items: string[] = [];
-      while (i < lines.length && lines[i].match(/^\s*[-*]\s+/)) {
-        items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
+      while (i < lines.length && lines[i].match(/^\s*([-*•●▪◦])\s+/)) {
+        items.push(lines[i].replace(/^\s*([-*•●▪◦])\s+/, ''));
         i++;
       }
       elements.push(
@@ -237,7 +237,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({content}) => 
       lines[i].trim() !== '' &&
       !lines[i].trim().startsWith('```') &&
       !lines[i].match(/^#{1,3}\s+/) &&
-      !lines[i].match(/^\s*[-*]\s+/) &&
+      !lines[i].match(/^\s*([-*•●▪◦])\s+/) &&
       !lines[i].match(/^\s*\d+\.\s+/)
     ) {
       paraLines.push(lines[i]);

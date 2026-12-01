@@ -8,7 +8,7 @@ import {
   Info,
   RotateCcw,
 } from 'lucide-react';
-import {ChatMessage, RetrievedSource} from '../types/rag';
+import {ChatMessage} from '../types/rag';
 import {MarkdownRenderer} from './MarkdownRenderer';
 
 interface MessageItemProps {
@@ -24,6 +24,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [showThinking, setShowThinking] = useState(false);
+  const [showSources, setShowSources] = useState(false);
   const [activeSourceIndex, setActiveSourceIndex] = useState<number | null>(null);
 
   if (message.role === 'user') {
@@ -42,7 +43,8 @@ export const MessageItem: React.FC<MessageItemProps> = ({
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const selectedSource: RetrievedSource | undefined =
+  const sourcesCount = message.sources?.length || 0;
+  const selectedSource =
     activeSourceIndex !== null
       ? message.sources?.find((s) => s.index === activeSourceIndex)
       : undefined;
@@ -70,7 +72,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({
       {message.retrievalOnly && (
         <div className="flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-100/70 dark:bg-stone-900 px-3.5 py-2.5 text-xs text-stone-700 dark:text-stone-300">
           <Info className="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" />
-          <span>Showing matching pages directly from the MCA handbook.</span>
+          <span>Showing matching sections from the handbook.</span>
         </div>
       )}
 
@@ -89,71 +91,86 @@ export const MessageItem: React.FC<MessageItemProps> = ({
         )
       )}
 
-      {/* Referenced Handbook Sections */}
-      {message.sources && message.sources.length > 0 && (
-        <div className="pt-2 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-stone-500 dark:text-stone-400">
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>From the handbook:</span>
-            </span>
-            {message.sources.map((src) => {
-              const isOpen = activeSourceIndex === src.index;
-              return (
-                <button
-                  key={`${src.doc_id}-${src.index}`}
-                  type="button"
-                  onClick={() =>
-                    setActiveSourceIndex(isOpen ? null : src.index)
+      {/* Clean Action & On-Demand Sources Row */}
+      {!isStreaming && (message.content || sourcesCount > 0) && (
+        <div className="space-y-2.5 pt-1">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500 dark:text-stone-400">
+            {sourcesCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showSources;
+                  setShowSources(next);
+                  if (next && activeSourceIndex === null && message.sources?.[0]) {
+                    setActiveSourceIndex(message.sources[0].index);
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors cursor-pointer ${
-                    isOpen
-                      ? 'bg-[#1B4D3E]/10 dark:bg-emerald-900/40 text-[#1B4D3E] dark:text-emerald-300 font-medium'
-                      : 'text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 underline decoration-stone-300 dark:decoration-stone-700 underline-offset-4'
-                  }`}
-                >
-                  <span className="font-mono text-[11px]">{src.index}.</span>
-                  <span className="truncate max-w-[220px]">{src.section}</span>
-                </button>
-              );
-            })}
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#1B4D3E] dark:text-emerald-400" />
+                <span>
+                  {sourcesCount} {sourcesCount === 1 ? 'source' : 'sources'}
+                </span>
+                {showSources ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              </button>
+            )}
+
+            {message.content && (
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-stone-200/60 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100 transition-colors cursor-pointer"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-[#1B4D3E] dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            )}
+
+            {message.content && onRegenerate && (
+              <button
+                type="button"
+                onClick={onRegenerate}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-stone-200/60 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            )}
           </div>
 
-          {selectedSource && (
-            <div className="rounded-lg border border-stone-200 dark:border-stone-800 bg-[#F4F2EC]/70 dark:bg-stone-900/70 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
-                <span className="font-semibold text-stone-900 dark:text-stone-100 truncate">
-                  {selectedSource.title}
-                </span>
-                <span className="shrink-0">{selectedSource.category}</span>
+          {showSources && message.sources && message.sources.length > 0 && (
+            <div className="rounded-lg border border-stone-200 dark:border-stone-800 bg-[#F4F2EC]/70 dark:bg-stone-900/70 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {message.sources.map((src) => {
+                  const isOpen = activeSourceIndex === src.index;
+                  return (
+                    <button
+                      key={`${src.doc_id}-${src.index}`}
+                      type="button"
+                      onClick={() => setActiveSourceIndex(src.index)}
+                      className={`rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                        isOpen
+                          ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 font-medium border border-stone-200 dark:border-stone-700'
+                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                      }`}
+                    >
+                      {src.index}. {src.category}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-                <MarkdownRenderer content={selectedSource.excerpt} />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
-      {!isStreaming && message.content && (
-        <div className="flex items-center gap-2 pt-1">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 transition-colors cursor-pointer"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-[#1B4D3E] dark:text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
-          {onRegenerate && (
-            <button
-              type="button"
-              onClick={onRegenerate}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 transition-colors cursor-pointer"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Ask again</span>
-            </button>
+              {selectedSource && (
+                <div className="border-t border-stone-200/80 dark:border-stone-800 pt-2.5 space-y-1.5">
+                  <div className="text-xs font-semibold text-stone-900 dark:text-stone-100">
+                    {selectedSource.title} — {selectedSource.section}
+                  </div>
+                  <div className="text-xs leading-relaxed text-stone-700 dark:text-stone-300">
+                    <MarkdownRenderer content={selectedSource.excerpt} />
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
