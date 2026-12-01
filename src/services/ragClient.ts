@@ -261,6 +261,60 @@ interface PdfTextItemLike {
 }
 
 function formatPdfItemsPreservingLines(items: PdfTextItemLike[]): string {
+  const positioned = items.filter(
+    (item) =>
+      typeof item.str === 'string' &&
+      Array.isArray(item.transform) &&
+      item.transform.length >= 6,
+  );
+
+  if (positioned.length > 0 && positioned.length >= items.length * 0.5) {
+    const rows: {y: number; items: {str: string; x: number; width: number}[]}[] = [];
+
+    for (const item of positioned) {
+      const str = item.str || '';
+      if (!str.trim()) continue;
+      const x = item.transform![4];
+      const y = item.transform![5];
+      const width = typeof item.width === 'number' ? item.width : 0;
+
+      let targetRow = rows.find((r) => Math.abs(r.y - y) <= 4);
+      if (!targetRow) {
+        targetRow = {y, items: []};
+        rows.push(targetRow);
+      }
+      targetRow.items.push({str, x, width});
+    }
+
+    rows.sort((a, b) => b.y - a.y);
+
+    const lines = rows
+      .map((row) => {
+        row.items.sort((a, b) => a.x - b.x);
+        let line = '';
+        let lastEndX: number | null = null;
+
+        for (const token of row.items) {
+          if (
+            line &&
+            !line.endsWith(' ') &&
+            !token.str.startsWith(' ') &&
+            lastEndX !== null &&
+            token.x - lastEndX > 1.5
+          ) {
+            line += ' ';
+          }
+          line += token.str;
+          lastEndX = token.x + token.width;
+        }
+
+        return line.trim().replace(/^[•●▪◦‣]\s*/, '- ');
+      })
+      .filter(Boolean);
+
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
   const lines: string[] = [];
   let currentLine = '';
   let lastY: number | null = null;

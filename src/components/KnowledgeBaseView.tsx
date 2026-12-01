@@ -128,10 +128,10 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-stone-900 dark:text-stone-100">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Handbooks & Notices
           </h1>
-          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Read official MCA circulars or upload new updates for students.
           </p>
         </div>
@@ -148,7 +148,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
             type="button"
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-stone-100/70 dark:hover:bg-stone-800 whitespace-nowrap cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer disabled:opacity-50"
           >
             <FolderUp className="h-3.5 w-3.5" />
             <span>{busy ? 'Reading...' : 'Upload file'}</span>
@@ -156,7 +156,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1B4D3E] dark:bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-[#153D31] dark:hover:bg-emerald-600 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] dark:bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-[#172554] dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Post notice</span>
@@ -186,16 +186,16 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
       {showAddForm && (
         <form
           onSubmit={handleAddText}
-          className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4 space-y-3"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Post a new notice or policy
             </h2>
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 cursor-pointer"
+              className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer"
             >
               Cancel
             </button>
@@ -208,14 +208,14 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Title (e.g., Semester II Practical Dates)"
-                className="w-full rounded-lg border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-950 px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:border-[#1B4D3E] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-[#1E3A8A] dark:focus:border-blue-500 focus:outline-none"
               />
             </div>
             <div>
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value as DocCategory)}
-                className="w-full rounded-lg border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-950 px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:border-[#1B4D3E] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-[#1E3A8A] dark:focus:border-blue-500 focus:outline-none"
               >
                 {MCA_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -231,14 +231,14 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
             value={newContent}
             onChange={(e) => setNewContent(e.target.value)}
             placeholder="Write or paste the circular details, dates, or policy rules..."
-            className="w-full rounded-lg border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-950 px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:border-[#1B4D3E] focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:border-[#1E3A8A] dark:focus:border-blue-500 focus:outline-none"
           />
 
           <div className="flex justify-end">
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-[#1B4D3E] dark:bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-[#153D31] dark:hover:bg-emerald-600 disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#1E3A8A] dark:bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-[#172554] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
             >
               {busy ? 'Saving...' : 'Save notice'}
             </button>
@@ -247,7 +247,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
       )}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#EFECE5] dark:bg-stone-900 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-200/70 dark:bg-slate-900 p-1">
           {(['All', ...MCA_CATEGORIES] as CategoryFilter[]).map((cat) => (
             <button
               key={cat}
@@ -255,8 +255,8 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
               onClick={() => onCategoryChange(cat)}
               className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 activeCategory === cat
-                  ? 'bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 shadow-xs'
-                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               {cat}
@@ -265,48 +265,48 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
         </div>
 
         <div className="relative w-full sm:w-56">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter documents..."
-            className="w-full rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 pl-8 pr-3 py-1.5 text-xs text-stone-900 dark:text-stone-100 focus:border-[#1B4D3E] focus:outline-none"
+            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:border-[#1E3A8A] dark:focus:border-blue-500 focus:outline-none"
           />
         </div>
       </div>
 
       {filteredDocs.length === 0 ? (
-        <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-6 py-12 text-center">
-          <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 py-12 text-center">
+          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
             No matching documents
           </p>
-          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Try clearing your filter or posting a new notice.
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-stone-200 dark:divide-stone-800 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 overflow-hidden">
+        <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
           {filteredDocs.map((doc) => {
             const isExpanded = expandedDocId === doc.doc_id;
             const fullContent = doc.chunks.map((c) => c.content).join('\n\n');
 
             return (
               <div key={doc.doc_id}>
-                <div className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-stone-50 dark:hover:bg-stone-800/40 transition-colors">
+                <div className="flex items-center justify-between gap-4 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                   <button
                     type="button"
                     onClick={() => setExpandedDocId(isExpanded ? null : doc.doc_id)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                   >
-                    <div className="text-stone-400 shrink-0">
+                    <div className="text-slate-400 shrink-0">
                       {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {doc.title}
                       </div>
-                      <div className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {doc.category}
                       </div>
                     </div>
@@ -316,7 +316,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                     type="button"
                     disabled={busy}
                     onClick={() => handleDelete(doc.doc_id)}
-                    className="rounded-md p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
+                    className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
                     aria-label={`Remove ${doc.title}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -324,7 +324,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-950/50 px-5 py-4">
+                  <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-5 py-4">
                     <MarkdownRenderer content={fullContent} />
                   </div>
                 )}

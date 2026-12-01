@@ -368,7 +368,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#FAF9F6] dark:bg-[#191917] text-stone-900 dark:text-stone-100">
+    <div className="flex h-screen w-full overflow-hidden bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
       <Sidebar
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -382,17 +382,17 @@ export default function App() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col h-full">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#191917] px-4 sm:px-6">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="rounded-lg p-1.5 text-stone-600 hover:bg-stone-200/60 dark:text-stone-300 dark:hover:bg-stone-800 md:hidden cursor-pointer"
+              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden cursor-pointer"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="text-sm font-medium text-stone-600 dark:text-stone-300 truncate">
+            <span className="text-sm font-medium text-slate-600 dark:text-slate-300 truncate">
               {activeTab === 'assistant' ? 'MCA Student Desk' : 'Handbooks & Notices'}
             </span>
           </div>
@@ -401,7 +401,7 @@ export default function App() {
             type="button"
             onClick={() => setDark((prev) => !prev)}
             aria-label="Toggle color theme"
-            className="rounded-lg p-1.5 text-stone-600 dark:text-stone-300 hover:bg-stone-200/60 dark:hover:bg-stone-800 cursor-pointer shrink-0"
+            className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -423,10 +423,10 @@ export default function App() {
             <div className="flex-1 overflow-y-auto px-4 sm:px-6">
               {activeConversation && activeConversation.messages.length === 0 ? (
                 <div className="mx-auto flex h-full max-w-xl flex-col justify-center py-12">
-                  <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 [text-wrap:balance]">
+                  <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 [text-wrap:balance]">
                     What would you like to know?
                   </h1>
-                  <p className="mt-2.5 text-[15px] text-stone-500 dark:text-stone-400">
+                  <p className="mt-2.5 text-[15px] text-slate-500 dark:text-slate-400">
                     Syllabus, timetables, notices, attendance, and placements.
                   </p>
 
@@ -436,7 +436,7 @@ export default function App() {
                         key={item.category}
                         type="button"
                         onClick={() => submitQuestion(item.question, item.category)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-3.5 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:border-[#1B4D3E] dark:hover:border-emerald-600 hover:text-[#1B4D3E] dark:hover:text-emerald-300 transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#1E3A8A] dark:hover:border-blue-500 hover:text-[#1E3A8A] dark:hover:text-blue-400 transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <span>{item.label}</span>
                         <ArrowRight className="h-3 w-3 opacity-60" />
@@ -445,7 +445,7 @@ export default function App() {
                   </div>
                 </div>
               ) : (
-                <div className="mx-auto max-w-2xl divide-y divide-stone-200/70 dark:divide-stone-800/70 pb-6">
+                <div className="mx-auto max-w-2xl divide-y divide-slate-200/80 dark:divide-slate-800/80 pb-6">
                   {activeConversation?.messages.map((msg, idx) => (
                     <MessageItem
                       key={msg.id}
@@ -463,10 +463,10 @@ export default function App() {
               )}
             </div>
 
-            {/* Warm Paper Composer */}
-            <div className="shrink-0 bg-[#FAF9F6] dark:bg-[#191917] px-4 pb-5 pt-2 sm:px-6">
+            {/* Executive Slate Composer */}
+            <div className="shrink-0 bg-[#F8FAFC] dark:bg-[#0B1120] px-4 pb-5 pt-2 sm:px-6">
               <div className="mx-auto max-w-2xl">
-                <div className="rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-3 shadow-xs focus-within:border-[#1B4D3E] dark:focus-within:border-emerald-600 transition-colors">
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-xs focus-within:border-[#1E3A8A] dark:focus-within:border-blue-500 transition-colors">
                   <textarea
                     ref={textareaRef}
                     rows={1}
@@ -474,7 +474,7 @@ export default function App() {
                     onChange={handleTextareaChange}
                     onKeyDown={handleKeyDown}
                     placeholder="Ask anything — e.g. When is the Sem III mini-project viva?"
-                    className="max-h-40 min-h-[26px] w-full resize-none bg-transparent px-1 text-[15px] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none"
+                    className="max-h-40 min-h-[26px] w-full resize-none bg-transparent px-1 text-[15px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                   />
 
                   <div className="mt-2 flex items-center justify-between gap-2 pt-1">
@@ -482,7 +482,7 @@ export default function App() {
                       value={activeCategory}
                       onChange={(e) => setActiveCategory(e.target.value as CategoryFilter)}
                       aria-label="Filter topic"
-                      className="rounded-lg border border-stone-200 dark:border-stone-800 bg-[#FAF9F6] dark:bg-stone-950 px-2.5 py-1 text-xs font-medium text-stone-600 dark:text-stone-300 focus:border-[#1B4D3E] focus:outline-none cursor-pointer"
+                      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 focus:border-[#1E3A8A] dark:focus:border-blue-500 focus:outline-none cursor-pointer"
                     >
                       <option value="All">All topics</option>
                       {MCA_CATEGORIES.map((cat) => (
@@ -496,7 +496,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleStop}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 hover:opacity-90 cursor-pointer"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 cursor-pointer"
                         aria-label="Stop"
                       >
                         <Square className="h-3.5 w-3.5 fill-current" />
@@ -506,7 +506,7 @@ export default function App() {
                         type="button"
                         disabled={!input.trim()}
                         onClick={() => submitQuestion(input)}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1B4D3E] dark:bg-emerald-700 text-white hover:bg-[#153D31] dark:hover:bg-emerald-600 disabled:opacity-30 transition-colors cursor-pointer"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A8A] dark:bg-blue-600 text-white hover:bg-[#172554] dark:hover:bg-blue-500 disabled:opacity-30 transition-colors cursor-pointer"
                         aria-label="Send question"
                       >
                         <ArrowUp className="h-4 w-4" />
