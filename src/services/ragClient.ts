@@ -1,5 +1,3 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   BackendStatus,
   CategoryFilter,
@@ -17,8 +15,6 @@ import {
   getLocalKnowledgeDocuments,
   retrieveLocalSources,
 } from './localVectorStore';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export function getDefaultOllamaUrl(): string {
   if (typeof window !== 'undefined') {
@@ -249,6 +245,11 @@ async function extractPdfInBrowser(
   ollamaUrl: string,
   model: string,
 ): Promise<string> {
+  const [pdfjsLib, workerModule] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
   const buffer = await file.arrayBuffer();
   const pdfDoc = await pdfjsLib.getDocument({data: buffer}).promise;
   const pages: string[] = [];
