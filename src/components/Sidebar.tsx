@@ -1,11 +1,13 @@
 import React from 'react';
 import {
   BookOpen,
+  LogOut,
   MessageSquareText,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
+import {AppUserProfile} from '../lib/supabase';
 import {Conversation} from '../types/rag';
 
 interface SidebarProps {
@@ -16,6 +18,8 @@ interface SidebarProps {
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
+  userProfile: AppUserProfile;
+  onSignOut: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -28,6 +32,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectConversation,
   onNewConversation,
   onDeleteConversation,
+  userProfile,
+  onSignOut,
   mobileOpen,
   onCloseMobile,
 }) => {
@@ -144,6 +150,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </div>
         )}
+      </div>
+
+      <div className="border-t border-slate-300/80 dark:border-slate-800 px-3 py-3">
+        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+              {userProfile.fullName}
+            </div>
+            <div className="truncate text-[11px] text-slate-600 dark:text-slate-400">
+              {userProfile.role === 'faculty'
+                ? 'Faculty'
+                : `Student${userProfile.semester ? ` · ${userProfile.semester}` : ''}`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="rounded-md p-1.5 text-slate-600 hover:bg-slate-300/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 transition-colors cursor-pointer shrink-0"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

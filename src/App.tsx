@@ -1,16 +1,33 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowRight,
   ArrowUp,
+  Clock,
   Menu,
   Moon,
   Square,
   Sun,
+  X,
 } from 'lucide-react';
+import {AuthScreen} from './components/AuthScreen';
+import {DeadlinesPopover} from './components/DeadlinesPopover';
 import {KnowledgeBaseView} from './components/KnowledgeBaseView';
 import {MessageItem} from './components/MessageItem';
 import {Sidebar} from './components/Sidebar';
 import {MCA_CATEGORIES, STARTER_PROMPTS} from './data/mcaKnowledgeBase';
+import {AppUserProfile, extractUserProfile, supabase} from './lib/supabase';
+import {
+  CustomDeadlineInput,
+  DeadlineItem,
+  addCustomDeadline,
+  deleteCustomDeadline,
+  dismissDeadlineId,
+  extractUpcomingDeadlines,
+  getUrgencyLabel,
+  loadCustomDeadlines,
+  loadDismissedDeadlineIds,
+  notifyUrgentDeadlinesInBrowser,
+} from './services/deadlineService';
 import {
   fetchKnowledgeDocuments,
   getDefaultFastApiUrl,
@@ -67,9 +84,10 @@ function loadInitialSettings(): RagSettings {
   };
 }
 
-function loadInitialConversations(): Conversation[] {
+function loadInitialConversations(userId?: string): Conversation[] {
+  const storageKey = userId ? `${CONVERSATIONS_KEY}_${userId}` : CONVERSATIONS_KEY;
   try {
-    const raw = localStorage.getItem(CONVERSATIONS_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -91,12 +109,15 @@ export default function App() {
     }
   });
 
+  const [authReady, setAuthReady] = useState<boolean>(() => !supabase);
+  const [userProfile, setUserProfile] = useState<AppUserProfile | null>(null);
+
   const [activeTab, setActiveTab] = useState<'assistant' | 'knowledge'>('assistant');
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('All');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [settings, setSettings] = useState<RagSettings>(loadInitialSettings);
-  const [conversations, setConversations] = useState<Conversation[]>(loadInitialConversations);
+  const [conversations, setConversations] = useState<Conversation[]>(() => loadInitialConversations());
   const [activeConversationId, setActiveConversationId] = useState<string>(
     () => loadInitialConversations()[0]?.id || '',
   );
@@ -112,6 +133,12 @@ export default function App() {
 
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [customDeadlines, setCustomDeadlines] = useState<CustomDeadlineInput[]>(loadCustomDeadlines);
+  const [dismissedDeadlineIds, setDismissedDeadlineIds] = useState<Set<string>>(
+    loadDismissedDeadlineIds,
+  );
+  const [remindersOpen, setRemindersOpen] = useState(false);
+
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -122,12 +149,53 @@ export default function App() {
   }, [dark]);
 
   useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+
+    let active = true;
+    supabase.auth
+      .getSession()
+      .then(({data}) => {
+        if (!active) return;
+        setUserProfile(data.session?.user ? extractUserProfile(data.session.user) : null);
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUserProfile(null);
+        setAuthReady(true);
+      });
+
+    const {data: listener} = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserProfile(session?.user ? extractUserProfile(session.user) : null);
+      setAuthReady(true);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!userProfile?.id) return;
+    const loaded = loadInitialConversations(userProfile.id);
+    setConversations(loaded);
+    setActiveConversationId(loaded[0]?.id || '');
+  }, [userProfile?.id]);
+
+  useEffect(() => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => {
-    localStorage.setItem(CONVERSATIONS_KEY, JSON.stringify(conversations));
-  }, [conversations]);
+    const storageKey = userProfile?.id
+      ? `${CONVERSATIONS_KEY}_${userProfile.id}`
+      : CONVERSATIONS_KEY;
+    localStorage.setItem(storageKey, JSON.stringify(conversations));
+  }, [conversations, userProfile?.id]);
 
   const activeConversation =
     conversations.find((c) => c.id === activeConversationId) || conversations[0];
@@ -156,6 +224,44 @@ export default function App() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
   }, [activeConversation?.messages.length, isStreaming]);
+
+  const allDeadlines = useMemo(
+    () => extractUpcomingDeadlines(documents, customDeadlines),
+    [documents, customDeadlines],
+  );
+
+  const urgentDeadlines = useMemo(
+    () => allDeadlines.filter((d) => d.daysLeft >= 0 && d.daysLeft <= 2),
+    [allDeadlines],
+  );
+
+  const upcomingDeadlines = useMemo(
+    () => allDeadlines.filter((d) => d.daysLeft > 2),
+    [allDeadlines],
+  );
+
+  const activeUrgentDeadlines = useMemo(
+    () => urgentDeadlines.filter((d) => !dismissedDeadlineIds.has(d.id)),
+    [urgentDeadlines, dismissedDeadlineIds],
+  );
+
+  useEffect(() => {
+    if (activeUrgentDeadlines.length > 0) {
+      notifyUrgentDeadlinesInBrowser(activeUrgentDeadlines);
+    }
+  }, [activeUrgentDeadlines]);
+
+  const handleDismissDeadline = (id: string) => {
+    setDismissedDeadlineIds(dismissDeadlineId(id));
+  };
+
+  const handleAddCustomDeadline = (title: string, dateIso: string) => {
+    setCustomDeadlines(addCustomDeadline(title, dateIso));
+  };
+
+  const handleDeleteCustomDeadline = (id: string) => {
+    setCustomDeadlines(deleteCustomDeadline(id));
+  };
 
   const handleNewConversation = () => {
     if (isStreaming) {
@@ -367,6 +473,50 @@ export default function App() {
     }
   };
 
+  const handleAskAboutDeadline = (item: DeadlineItem) => {
+    setActiveTab('assistant');
+    const prompt = item.isCustom
+      ? `Remind me what documents or preparation I need for "${item.title}" scheduled on ${item.displayDate}.`
+      : `What are the key requirements and details for "${item.title}" (deadline: ${item.displayDate})?`;
+    const catFilter: CategoryFilter = MCA_CATEGORIES.includes(item.category as (typeof MCA_CATEGORIES)[number])
+      ? (item.category as CategoryFilter)
+      : 'All';
+    submitQuestion(prompt, catFilter);
+  };
+
+  const handleSignOut = async () => {
+    if (isStreaming) {
+      abortRef.current?.abort();
+      setIsStreaming(false);
+    }
+    setActiveTab('assistant');
+    setRemindersOpen(false);
+    setMobileSidebarOpen(false);
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setUserProfile(null);
+  };
+
+  const activeBannerItem = activeUrgentDeadlines[0];
+
+  if (!authReady) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-600 dark:text-slate-300">
+        <div className="text-sm font-medium">Loading UniGuide...</div>
+      </div>
+    );
+  }
+
+  if (!userProfile) {
+    return (
+      <AuthScreen
+        dark={dark}
+        onToggleDark={() => setDark((prev) => !prev)}
+      />
+    );
+  }
+
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100">
       <Sidebar
@@ -377,6 +527,8 @@ export default function App() {
         onSelectConversation={(id) => setActiveConversationId(id)}
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
+        userProfile={userProfile}
+        onSignOut={handleSignOut}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
@@ -397,15 +549,76 @@ export default function App() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDark((prev) => !prev)}
-            aria-label="Toggle color theme"
-            className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-          >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <DeadlinesPopover
+              urgentDeadlines={urgentDeadlines}
+              upcomingDeadlines={upcomingDeadlines}
+              dismissedIds={dismissedDeadlineIds}
+              onDismiss={handleDismissDeadline}
+              onAddCustom={handleAddCustomDeadline}
+              onDeleteCustom={handleDeleteCustomDeadline}
+              onAskAboutDeadline={handleAskAboutDeadline}
+              open={remindersOpen}
+              onToggleOpen={() => setRemindersOpen((prev) => !prev)}
+              onClose={() => setRemindersOpen(false)}
+            />
+
+            <button
+              type="button"
+              onClick={() => setDark((prev) => !prev)}
+              aria-label="Toggle color theme"
+              className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            >
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
         </header>
+
+        {activeBannerItem && (
+          <div className="shrink-0 border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50/75 dark:bg-amber-950/25 px-4 py-2 sm:px-6">
+            <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 text-xs">
+              <div className="flex min-w-0 items-center gap-2 text-slate-800 dark:text-slate-200">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+                <span className="font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap shrink-0 tabular-nums">
+                  {getUrgencyLabel(activeBannerItem.daysLeft)}
+                </span>
+                <span className="text-slate-400 shrink-0" aria-hidden="true">·</span>
+                <span className="text-slate-600 dark:text-slate-400 whitespace-nowrap shrink-0 tabular-nums">
+                  {activeBannerItem.displayDate}
+                </span>
+                <span className="text-slate-400 shrink-0" aria-hidden="true">·</span>
+                <span className="truncate font-medium">{activeBannerItem.title}</span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {activeUrgentDeadlines.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setRemindersOpen(true)}
+                    className="text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white whitespace-nowrap cursor-pointer tabular-nums"
+                  >
+                    +{activeUrgentDeadlines.length - 1} more
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleAskAboutDeadline(activeBannerItem)}
+                  className="font-medium text-[#1E3A8A] dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  Ask
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDismissDeadline(activeBannerItem.id)}
+                  className="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Dismiss reminder"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {activeTab === 'knowledge' ? (
           <main className="flex-1 overflow-y-auto">
@@ -415,6 +628,7 @@ export default function App() {
               onCategoryChange={setActiveCategory}
               settings={settings}
               status={status}
+              userRole={userProfile.role}
               onRefreshDocuments={() => refreshStatusAndDocs(settings)}
             />
           </main>

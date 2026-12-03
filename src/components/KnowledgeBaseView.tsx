@@ -16,6 +16,7 @@ import {
   KnowledgeDocument,
   RagSettings,
 } from '../types/rag';
+import {UserRole} from '../lib/supabase';
 import {ingestFileDocument, ingestTextDocument, removeDocument} from '../services/ragClient';
 import {MarkdownRenderer} from './MarkdownRenderer';
 
@@ -25,6 +26,7 @@ interface KnowledgeBaseViewProps {
   onCategoryChange: (cat: CategoryFilter) => void;
   settings: RagSettings;
   status: BackendStatus;
+  userRole: UserRole;
   onRefreshDocuments: () => Promise<void>;
 }
 
@@ -34,8 +36,10 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
   onCategoryChange,
   settings,
   status,
+  userRole,
   onRefreshDocuments,
 }) => {
+  const isFaculty = userRole === 'faculty';
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -132,36 +136,40 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
             Handbooks & Notices
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Read official MCA circulars or upload new updates for students.
+            {isFaculty
+              ? 'Read official MCA circulars or upload new updates for students.'
+              : 'Read official MCA circulars, timetables, and department guidelines.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt,.csv"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer disabled:opacity-50"
-          >
-            <FolderUp className="h-3.5 w-3.5" />
-            <span>{busy ? 'Reading...' : 'Upload file'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] dark:bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-[#172554] dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Post notice</span>
-          </button>
-        </div>
+        {isFaculty && (
+          <div className="flex items-center gap-2 shrink-0">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt,.csv"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer disabled:opacity-50"
+            >
+              <FolderUp className="h-3.5 w-3.5" />
+              <span>{busy ? 'Reading...' : 'Upload file'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddForm((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#1E3A8A] dark:bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-[#172554] dark:hover:bg-blue-500 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Post notice</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {feedback && (
@@ -312,15 +320,17 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                     </div>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleDelete(doc.doc_id)}
-                    className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
-                    aria-label={`Remove ${doc.title}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {isFaculty && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleDelete(doc.doc_id)}
+                      className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50"
+                      aria-label={`Remove ${doc.title}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
 
                 {isExpanded && (
