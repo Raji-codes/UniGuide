@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {ArrowRight, Lock, Mail, Moon, Sun, UserCheck} from 'lucide-react';
 import {isSupabaseConfigured, supabase, UserRole} from '../lib/supabase';
 
@@ -19,6 +19,27 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({dark, onToggleDark}) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const rawDesc =
+      searchParams.get('error_description') ||
+      hashParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error');
+
+    if (rawDesc) {
+      const cleaned = rawDesc.replace(/\+/g, ' ');
+      setError(
+        cleaned.includes('Unable to exchange external code')
+          ? 'Google sign-in failed to exchange the OAuth code. Check your Google Client ID and Client Secret in Supabase (no extra spaces) and make sure the callback URL matches.'
+          : cleaned,
+      );
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
 
   const isInsideIframe =
     typeof window !== 'undefined' && window.self !== window.top;
