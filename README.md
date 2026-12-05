@@ -1,6 +1,6 @@
-# UniGuide — MCA College Knowledge Assistant
+# UniGuide — College Knowledge Assistant
 
-**UniGuide** is an offline-first Retrieval-Augmented Generation (RAG) assistant designed for MCA departments. It helps students and faculty query department documents (syllabi, timetables, notices, attendance policies, and placement guidelines), receive automatic 2-day deadline reminders, and manage knowledge base documents with role-based access control.
+**UniGuide** is an offline-first Retrieval-Augmented Generation (RAG) assistant designed for colleges and academic departments. It helps students and faculty query institutional documents (syllabi, timetables, notices, attendance policies, and placement guidelines), receive automatic 2-day deadline reminders, and manage knowledge base documents with role-based access control.
 
 ---
 
@@ -37,7 +37,7 @@
 ```text
 .
 ├── backend/
-│   ├── data/                     # Built-in MCA markdown knowledge corpus
+│   ├── data/                     # Built-in sample department markdown corpus
 │   │   ├── 01_mca_syllabus.md
 │   │   ├── 02_mca_timetable.md
 │   │   ├── 03_department_notices.md
@@ -55,7 +55,7 @@
 │   │   ├── MarkdownRenderer.tsx  # Formatted assistant & source markdown renderer
 │   │   ├── MessageItem.tsx       # Chat message bubble & expandable citations
 │   │   └── Sidebar.tsx           # Chat history, theme toggle, account footer
-│   ├── data/                     # Client-side default MCA corpus mirror
+│   ├── data/                     # Client-side default knowledge corpus mirror
 │   ├── lib/
 │   │   └── supabase.ts           # Supabase client & user profile extraction
 │   ├── services/
@@ -123,7 +123,7 @@ python ingest.py   # Optional: pre-index backend/data/*.md into ./chroma_db
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-The FastAPI backend runs at `http://localhost:8000` and automatically indexes `backend/data/*.md` into ChromaDB on startup if empty.
+The FastAPI backend runs at `http://localhost:8000` and automatically indexes `backend/data/*.md` into ChromaDB on startup if empty. You can replace the sample files in `backend/data/` or upload new PDFs, images, and Markdown files directly from the **Knowledge Base** view as a Faculty user.
 
 ### 5. Install Frontend Dependencies & Run Vite
 
