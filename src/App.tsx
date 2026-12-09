@@ -29,6 +29,12 @@ import {
   notifyUrgentDeadlinesInBrowser,
 } from './services/deadlineService';
 import {
+  loadEmailRemindersEnabled,
+  saveEmailRemindersEnabled,
+  syncDeadlinesToSupabase,
+  triggerDeadlineEmailNow,
+} from './services/deadlineEmailSync';
+import {
   fetchKnowledgeDocuments,
   getDefaultFastApiUrl,
   getDefaultOllamaUrl,
@@ -138,6 +144,7 @@ export default function App() {
     loadDismissedDeadlineIds,
   );
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const [emailRemindersEnabled, setEmailRemindersEnabled] = useState<boolean>(true);
 
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -184,6 +191,7 @@ export default function App() {
     const loaded = loadInitialConversations(userProfile.id);
     setConversations(loaded);
     setActiveConversationId(loaded[0]?.id || '');
+    setEmailRemindersEnabled(loadEmailRemindersEnabled(userProfile.id));
   }, [userProfile?.id]);
 
   useEffect(() => {
@@ -251,6 +259,19 @@ export default function App() {
     }
   }, [activeUrgentDeadlines]);
 
+  useEffect(() => {
+    if (!userProfile?.id) return;
+    const timer = window.setTimeout(() => {
+      syncDeadlinesToSupabase(
+        userProfile,
+        allDeadlines,
+        dismissedDeadlineIds,
+        emailRemindersEnabled,
+      );
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [userProfile, allDeadlines, dismissedDeadlineIds, emailRemindersEnabled]);
+
   const handleDismissDeadline = (id: string) => {
     setDismissedDeadlineIds(dismissDeadlineId(id));
   };
@@ -261,6 +282,26 @@ export default function App() {
 
   const handleDeleteCustomDeadline = (id: string) => {
     setCustomDeadlines(deleteCustomDeadline(id));
+  };
+
+  const handleToggleEmailReminders = () => {
+    const next = !emailRemindersEnabled;
+    setEmailRemindersEnabled(next);
+    if (userProfile?.id) {
+      saveEmailRemindersEnabled(userProfile.id, next);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (userProfile) {
+      await syncDeadlinesToSupabase(
+        userProfile,
+        allDeadlines,
+        dismissedDeadlineIds,
+        emailRemindersEnabled,
+      );
+    }
+    return triggerDeadlineEmailNow(true);
   };
 
   const handleNewConversation = () => {
@@ -558,6 +599,10 @@ export default function App() {
               onAddCustom={handleAddCustomDeadline}
               onDeleteCustom={handleDeleteCustomDeadline}
               onAskAboutDeadline={handleAskAboutDeadline}
+              userEmail={userProfile.email}
+              emailRemindersEnabled={emailRemindersEnabled}
+              onToggleEmailReminders={handleToggleEmailReminders}
+              onSendTestEmail={handleSendTestEmail}
               open={remindersOpen}
               onToggleOpen={() => setRemindersOpen((prev) => !prev)}
               onClose={() => setRemindersOpen(false)}
