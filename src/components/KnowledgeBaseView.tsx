@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -55,8 +55,20 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
   const [newContent, setNewContent] = useState('');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{type: 'ok' | 'err'; text: string} | null>(null);
+  const [pendingDeleteDoc, setPendingDeleteDoc] = useState<KnowledgeDocument | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!pendingDeleteDoc) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) {
+        setPendingDeleteDoc(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingDeleteDoc, busy]);
 
   const filteredDocs = documents.filter((doc) => {
     const matchesCat = activeCategory === 'All' || doc.category === activeCategory;
@@ -128,6 +140,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
       if (expandedDocId === docId) {
         setExpandedDocId(null);
       }
+      setPendingDeleteDoc(null);
       setFeedback({type: 'ok', text: 'Document removed.'});
       await onRefreshDocuments();
     } catch (err) {
@@ -363,7 +376,7 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => handleDelete(doc.doc_id)}
+                    onClick={() => setPendingDeleteDoc(doc)}
                     className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                     aria-label={`Delete ${doc.title}`}
                     title={`Delete ${doc.title}`}
@@ -380,6 +393,58 @@ export const KnowledgeBaseView: React.FC<KnowledgeBaseViewProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {pendingDeleteDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4"
+          onClick={() => {
+            if (!busy) setPendingDeleteDoc(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-doc-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] p-6 shadow-lg space-y-4"
+          >
+            <div className="space-y-1.5">
+              <h2
+                id="delete-doc-title"
+                className="text-base font-semibold text-slate-900 dark:text-slate-100"
+              >
+                Delete document?
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Are you sure you want to delete{' '}
+                <span className="font-medium text-slate-900 dark:text-slate-200">
+                  {pendingDeleteDoc.title}
+                </span>
+                ? This removes it from UniGuide&apos;s searchable handbooks.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingDeleteDoc(null)}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleDelete(pendingDeleteDoc.doc_id)}
+                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-red-700 cursor-pointer disabled:opacity-50"
+              >
+                {busy ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
