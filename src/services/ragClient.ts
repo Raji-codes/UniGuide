@@ -13,6 +13,7 @@ import {
   addLocalCustomDocument,
   deleteLocalCustomDocument,
   getLocalKnowledgeDocuments,
+  restoreLocalSeedDocuments,
   retrieveLocalSources,
 } from './localVectorStore';
 
@@ -528,12 +529,43 @@ export async function removeDocument(
       `${settings.fastapiUrl.replace(/\/$/, '')}/api/documents/${encodeURIComponent(docId)}`,
       {method: 'DELETE'},
     );
-    if (!res.ok) {
+    const removedLocally = deleteLocalCustomDocument(docId);
+    if (!res.ok && !(res.status === 404 && removedLocally)) {
       throw new Error(`Failed to delete document (${res.status})`);
     }
     return;
   }
   deleteLocalCustomDocument(docId);
+}
+
+export async function restoreDefaultDocuments(
+  settings: RagSettings,
+  fastapiReachable: boolean,
+): Promise<void> {
+  restoreLocalSeedDocuments();
+  let useFastApi = fastapiReachable;
+  if (!useFastApi) {
+    try {
+      const probe = await fetchWithTimeout(
+        `${settings.fastapiUrl.replace(/\/$/, '')}/api/health`,
+        {},
+        1200,
+      );
+      useFastApi = probe.ok;
+    } catch {
+      useFastApi = false;
+    }
+  }
+
+  if (useFastApi) {
+    const res = await fetch(
+      `${settings.fastapiUrl.replace(/\/$/, '')}/api/ingest/reindex`,
+      {method: 'POST'},
+    );
+    if (!res.ok) {
+      throw new Error(`Failed to restore default documents (${res.status})`);
+    }
+  }
 }
 
 export interface StreamCallbacks {

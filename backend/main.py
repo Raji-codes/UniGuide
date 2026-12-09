@@ -16,7 +16,9 @@ from rag_engine import (
     extract_title,
     get_collection,
     infer_category,
+    is_corpus_initialized,
     list_indexed_documents,
+    mark_corpus_initialized,
     ocr_image_with_gemma,
     retrieve_sources,
     stream_rag_chat,
@@ -27,8 +29,11 @@ from rag_engine import (
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     collection = get_collection()
-    if collection.count() == 0:
+    if collection.count() == 0 and not is_corpus_initialized():
         ingest_default_corpus()
+        mark_corpus_initialized()
+    elif collection.count() > 0 and not is_corpus_initialized():
+        mark_corpus_initialized()
     yield
 
 
@@ -88,6 +93,7 @@ async def get_documents():
 @app.post("/api/ingest/reindex")
 async def reindex_corpus():
     total = ingest_default_corpus()
+    mark_corpus_initialized()
     return {"status": "reindexed", "chunk_count": total}
 
 

@@ -63,6 +63,18 @@ def get_collection() -> chromadb.Collection:
     )
 
 
+SEED_MARKER_PATH = Path(CHROMA_DB_DIR) / ".seeded"
+
+
+def is_corpus_initialized() -> bool:
+    return SEED_MARKER_PATH.exists()
+
+
+def mark_corpus_initialized() -> None:
+    SEED_MARKER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SEED_MARKER_PATH.write_text("1", encoding="utf-8")
+
+
 def infer_category(filename: str, text: str) -> str:
     lower = f"{filename} {text[:300]}".lower()
     if "syllabus" in lower or "credit" in lower or "semester" in lower and "mca101" in lower:

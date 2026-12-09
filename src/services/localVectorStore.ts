@@ -205,6 +205,10 @@ export function deleteLocalCustomDocument(docId: string): boolean {
   return false;
 }
 
+export function restoreLocalSeedDocuments(): void {
+  localStorage.removeItem(DELETED_SEED_DOCS_STORAGE_KEY);
+}
+
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
