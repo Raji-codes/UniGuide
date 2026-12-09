@@ -1,4 +1,4 @@
-import {AppUserProfile, supabase} from '../lib/supabase';
+import {AppUserProfile, supabase, supabaseAnonKey, supabaseUrl} from '../lib/supabase';
 import {DeadlineItem} from './deadlineService';
 
 const EMAIL_PREF_KEY_PREFIX = 'uniguide_email_reminders_v1_';
@@ -90,32 +90,64 @@ export async function syncDeadlinesToSupabase(
 export async function triggerDeadlineEmailNow(
   testMode = true,
 ): Promise<{ok: boolean; message: string}> {
-  if (!supabase) {
+  if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     return {ok: false, message: 'Supabase is not configured.'};
   }
 
   try {
-    const {data, error} = await supabase.functions.invoke('send-deadline-reminders', {
-      body: {test: testMode},
+    const {data: sessionData} = await supabase.auth.getSession();
+    const accessToken = sessionData.session?.access_token;
+    if (!accessToken) {
+      return {ok: false, message: 'Please sign in again before sending a test email.'};
+    }
+
+    const endpoint = `${supabaseUrl.replace(/\/$/, '')}/functions/v1/send-deadline-reminders`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({test: testMode}),
     });
 
-    if (error) {
-      const rawMsg = error.message || '';
-      if (
-        rawMsg.includes('Failed to send a request to the Edge Function') ||
-        rawMsg.includes('404')
-      ) {
+    const rawText = await res.text().catch(() => '');
+    let parsed: {error?: string; message?: string; msg?: string} | null = null;
+    if (rawText) {
+      try {
+        parsed = JSON.parse(rawText) as {error?: string; message?: string; msg?: string};
+      } catch {
+        parsed = null;
+      }
+    }
+
+    const detail = parsed?.error || parsed?.message || parsed?.msg || rawText;
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return {
+          ok: false,
+          message: 'Edge Function "send-deadline-reminders" not found (404). Check deployment.',
+        };
+      }
+      if (detail.toLowerCase().includes('invalid jwt')) {
         return {
           ok: false,
           message:
-            'Edge Function not deployed yet. Run schema.sql and deploy send-deadline-reminders in Supabase.',
+            'Turn OFF "Enforce JWT Verification" in Supabase -> Edge Functions -> send-deadline-reminders -> Details.',
         };
       }
-      return {ok: false, message: rawMsg || 'Could not send reminder email.'};
+      return {
+        ok: false,
+        message: detail
+          ? `HTTP ${res.status}: ${detail}`
+          : `HTTP ${res.status}: Edge Function failed (check Supabase -> Edge Functions -> Logs).`,
+      };
     }
 
-    if (data && typeof data === 'object' && 'error' in data && data.error) {
-      return {ok: false, message: String(data.error)};
+    if (parsed?.error) {
+      return {ok: false, message: String(parsed.error)};
     }
 
     return {

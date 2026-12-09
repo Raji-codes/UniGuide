@@ -10,8 +10,9 @@ export interface AppUserProfile {
   semester?: string;
 }
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
-const supabaseKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+export const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+export const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+const supabaseKey = supabaseAnonKey;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 
