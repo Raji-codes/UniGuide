@@ -3,7 +3,6 @@ import {
   Bell,
   BellRing,
   Clock,
-  Mail,
   Plus,
   Trash2,
   X,
@@ -25,7 +24,6 @@ interface DeadlinesPopoverProps {
   userEmail: string;
   emailRemindersEnabled: boolean;
   onToggleEmailReminders: () => void;
-  onSendTestEmail: () => Promise<{ok: boolean; message: string}>;
   open: boolean;
   onToggleOpen: () => void;
   onClose: () => void;
@@ -48,7 +46,6 @@ export const DeadlinesPopover: React.FC<DeadlinesPopoverProps> = ({
   userEmail,
   emailRemindersEnabled,
   onToggleEmailReminders,
-  onSendTestEmail,
   open,
   onToggleOpen,
   onClose,
@@ -57,8 +54,6 @@ export const DeadlinesPopover: React.FC<DeadlinesPopoverProps> = ({
   const [showAddForm, setShowAddForm] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customDate, setCustomDate] = useState(defaultTwoDaysFromNowIso);
-  const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailStatus, setEmailStatus] = useState<{ok: boolean; text: string} | null>(null);
   const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || typeof Notification === 'undefined') {
       return 'unsupported';
@@ -96,17 +91,6 @@ export const DeadlinesPopover: React.FC<DeadlinesPopoverProps> = ({
     setCustomTitle('');
     setCustomDate(defaultTwoDaysFromNowIso());
     setShowAddForm(false);
-  };
-
-  const handleTestEmailClick = async () => {
-    setSendingEmail(true);
-    setEmailStatus(null);
-    try {
-      const result = await onSendTestEmail();
-      setEmailStatus({ok: result.ok, text: result.message});
-    } finally {
-      setSendingEmail(false);
-    }
   };
 
   return (
@@ -333,40 +317,23 @@ export const DeadlinesPopover: React.FC<DeadlinesPopoverProps> = ({
             )}
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-4 py-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <label className="flex min-w-0 items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={emailRemindersEnabled}
-                  onChange={onToggleEmailReminders}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A] cursor-pointer"
-                />
-                <span className="truncate text-[11px] text-slate-600 dark:text-slate-300">
-                  Daily email alerts{userEmail ? ` · ${userEmail}` : ''}
-                </span>
-              </label>
-              <button
-                type="button"
-                disabled={sendingEmail || !userEmail}
-                onClick={handleTestEmailClick}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                <Mail className="h-3 w-3" />
-                <span>{sendingEmail ? 'Sending...' : 'Test email'}</span>
-              </button>
-            </div>
-            {emailStatus && (
-              <p
-                className={`text-[11px] leading-snug ${
-                  emailStatus.ok
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-red-600 dark:text-red-400'
-                }`}
-              >
-                {emailStatus.text}
-              </p>
-            )}
+          <div className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 px-4 py-2.5">
+            <label className="flex min-w-0 items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={emailRemindersEnabled}
+                onChange={onToggleEmailReminders}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-[#1E3A8A] focus:ring-[#1E3A8A] cursor-pointer"
+              />
+              <span className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                Daily email alerts{userEmail ? ` · ${userEmail}` : ''}
+              </span>
+            </label>
+            <p className="mt-0.5 pl-5.5 text-[11px] text-slate-500 dark:text-slate-400">
+              {emailRemindersEnabled
+                ? 'Sends automatically once per day when due within 2 days.'
+                : 'Daily automatic email alerts are paused.'}
+            </p>
           </div>
         </div>
       )}

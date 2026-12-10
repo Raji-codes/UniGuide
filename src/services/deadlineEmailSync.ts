@@ -2,6 +2,41 @@ import {AppUserProfile, supabase, supabaseAnonKey, supabaseUrl} from '../lib/sup
 import {DeadlineItem} from './deadlineService';
 
 const EMAIL_PREF_KEY_PREFIX = 'uniguide_email_reminders_v1_';
+const AUTO_EMAILED_KEY_PREFIX = 'uniguide_auto_emailed_v1_';
+const autoSendInFlight = new Set<string>();
+
+function getUtcTodayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadAutoEmailedMap(userId: string, todayIso: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(`${AUTO_EMAILED_KEY_PREFIX}${userId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    const cleaned: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === todayIso) {
+        cleaned[k] = v;
+      }
+    }
+    return cleaned;
+  } catch {
+    return {};
+  }
+}
+
+function saveAutoEmailedIds(userId: string, ids: string[], todayIso: string): void {
+  try {
+    const current = loadAutoEmailedMap(userId, todayIso);
+    for (const id of ids) {
+      current[id] = todayIso;
+    }
+    localStorage.setItem(`${AUTO_EMAILED_KEY_PREFIX}${userId}`, JSON.stringify(current));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 export function loadEmailRemindersEnabled(userId?: string): boolean {
   if (!userId) return true;
@@ -88,7 +123,7 @@ export async function syncDeadlinesToSupabase(
 }
 
 export async function triggerDeadlineEmailNow(
-  testMode = true,
+  testMode = false,
 ): Promise<{ok: boolean; message: string}> {
   if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     return {ok: false, message: 'Supabase is not configured.'};
@@ -98,7 +133,7 @@ export async function triggerDeadlineEmailNow(
     const {data: sessionData} = await supabase.auth.getSession();
     const accessToken = sessionData.session?.access_token;
     if (!accessToken) {
-      return {ok: false, message: 'Please sign in again before sending a test email.'};
+      return {ok: false, message: 'Please sign in again before sending deadline alerts.'};
     }
 
     const endpoint = `${supabaseUrl.replace(/\/$/, '')}/functions/v1/send-deadline-reminders`;
@@ -152,14 +187,49 @@ export async function triggerDeadlineEmailNow(
 
     return {
       ok: true,
-      message: testMode
-        ? 'Reminder email sent! Check your inbox.'
-        : 'Due deadline emails sent.',
+      message: 'Due deadline emails sent.',
     };
   } catch (err) {
     return {
       ok: false,
       message: err instanceof Error ? err.message : 'Failed to reach reminder service.',
     };
+  }
+}
+
+export async function maybeAutoSendUrgentDeadlineEmails(
+  user: AppUserProfile | null,
+  urgentDeadlines: DeadlineItem[],
+  dismissedIds: Set<string>,
+  emailEnabled: boolean,
+): Promise<void> {
+  if (!emailEnabled || !user?.id || !user.email) {
+    return;
+  }
+
+  const activeUrgent = urgentDeadlines.filter((item) => !dismissedIds.has(item.id));
+  if (activeUrgent.length === 0) {
+    return;
+  }
+
+  const todayIso = getUtcTodayIso();
+  const alreadyChecked = loadAutoEmailedMap(user.id, todayIso);
+  const pending = activeUrgent.filter((item) => alreadyChecked[item.id] !== todayIso);
+  if (pending.length === 0 || autoSendInFlight.has(user.id)) {
+    return;
+  }
+
+  autoSendInFlight.add(user.id);
+  try {
+    const result = await triggerDeadlineEmailNow(false);
+    if (result.ok) {
+      saveAutoEmailedIds(
+        user.id,
+        activeUrgent.map((item) => item.id),
+        todayIso,
+      );
+    }
+  } finally {
+    autoSendInFlight.delete(user.id);
   }
 }

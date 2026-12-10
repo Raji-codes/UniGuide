@@ -38,6 +38,10 @@ execute function public.set_deadline_reminders_updated_at();
 
 alter table public.deadline_reminders enable row level security;
 
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on table public.deadline_reminders to authenticated;
+grant all on table public.deadline_reminders to service_role;
+
 drop policy if exists "Users can view own deadline reminders" on public.deadline_reminders;
 create policy "Users can view own deadline reminders"
   on public.deadline_reminders

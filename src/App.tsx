@@ -30,9 +30,9 @@ import {
 } from './services/deadlineService';
 import {
   loadEmailRemindersEnabled,
+  maybeAutoSendUrgentDeadlineEmails,
   saveEmailRemindersEnabled,
   syncDeadlinesToSupabase,
-  triggerDeadlineEmailNow,
 } from './services/deadlineEmailSync';
 import {
   fetchKnowledgeDocuments,
@@ -261,16 +261,24 @@ export default function App() {
 
   useEffect(() => {
     if (!userProfile?.id) return;
-    const timer = window.setTimeout(() => {
-      syncDeadlinesToSupabase(
+    const timer = window.setTimeout(async () => {
+      const syncResult = await syncDeadlinesToSupabase(
         userProfile,
         allDeadlines,
         dismissedDeadlineIds,
         emailRemindersEnabled,
       );
+      if (syncResult.ok && emailRemindersEnabled) {
+        await maybeAutoSendUrgentDeadlineEmails(
+          userProfile,
+          urgentDeadlines,
+          dismissedDeadlineIds,
+          emailRemindersEnabled,
+        );
+      }
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [userProfile, allDeadlines, dismissedDeadlineIds, emailRemindersEnabled]);
+  }, [userProfile, allDeadlines, urgentDeadlines, dismissedDeadlineIds, emailRemindersEnabled]);
 
   const handleDismissDeadline = (id: string) => {
     setDismissedDeadlineIds(dismissDeadlineId(id));
@@ -290,18 +298,6 @@ export default function App() {
     if (userProfile?.id) {
       saveEmailRemindersEnabled(userProfile.id, next);
     }
-  };
-
-  const handleSendTestEmail = async () => {
-    if (userProfile) {
-      await syncDeadlinesToSupabase(
-        userProfile,
-        allDeadlines,
-        dismissedDeadlineIds,
-        emailRemindersEnabled,
-      );
-    }
-    return triggerDeadlineEmailNow(true);
   };
 
   const handleNewConversation = () => {
@@ -602,7 +598,6 @@ export default function App() {
               userEmail={userProfile.email}
               emailRemindersEnabled={emailRemindersEnabled}
               onToggleEmailReminders={handleToggleEmailReminders}
-              onSendTestEmail={handleSendTestEmail}
               open={remindersOpen}
               onToggleOpen={() => setRemindersOpen((prev) => !prev)}
               onClose={() => setRemindersOpen(false)}
@@ -673,7 +668,6 @@ export default function App() {
               onCategoryChange={setActiveCategory}
               settings={settings}
               status={status}
-              userRole={userProfile.role}
               onRefreshDocuments={() => refreshStatusAndDocs(settings)}
             />
           </main>
