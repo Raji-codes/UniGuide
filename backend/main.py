@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from typing import List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -127,9 +128,9 @@ async def ingest_file(
     lower_name = filename.lower()
     try:
         if lower_name.endswith(".pdf"):
-            text = extract_text_from_pdf(raw_bytes, model=ocr_model)
+            text = await run_in_threadpool(extract_text_from_pdf, raw_bytes, ocr_model)
         elif lower_name.endswith((".png", ".jpg", ".jpeg", ".webp")):
-            text = ocr_image_with_gemma(raw_bytes, model=ocr_model)
+            text = await run_in_threadpool(ocr_image_with_gemma, raw_bytes, ocr_model)
         elif lower_name.endswith((".md", ".txt", ".csv")):
             text = raw_bytes.decode("utf-8", errors="ignore")
         else:
@@ -140,7 +141,7 @@ async def ingest_file(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc) or exc.__class__.__name__)
 
     if len(text.strip()) < 10:
         raise HTTPException(status_code=400, detail="Could not extract readable text from file.")
@@ -150,13 +151,20 @@ async def ingest_file(
     slug = re.sub(r"[^a-z0-9]+", "_", filename.lower()).strip("_")[:48] or "uploaded"
     doc_id = f"upload_{slug}"
 
-    chunks = upsert_document(
-        doc_id=doc_id,
-        title=resolved_title,
-        category=resolved_category,
-        source_file=filename,
-        raw_text=text,
-    )
+    try:
+        chunks = await run_in_threadpool(
+            upsert_document,
+            doc_id,
+            resolved_title,
+            resolved_category,
+            filename,
+            text,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed while indexing into ChromaDB: {exc}",
+        )
     return {
         "doc_id": doc_id,
         "title": resolved_title,

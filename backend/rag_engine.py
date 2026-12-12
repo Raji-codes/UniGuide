@@ -33,7 +33,8 @@ class OllamaAwareEmbeddingFunction(chromadb.EmbeddingFunction):
     def __call__(self, input: chromadb.Documents) -> chromadb.Embeddings:
         try:
             embeddings: List[List[float]] = []
-            with httpx.Client(timeout=20.0) as client:
+            timeout = httpx.Timeout(connect=5.0, read=45.0, write=15.0, pool=5.0)
+            with httpx.Client(timeout=timeout) as client:
                 for text in input:
                     resp = client.post(
                         f"{self.base_url}/api/embeddings",
@@ -153,10 +154,11 @@ def chunk_markdown_text(text: str, max_chars: int = 750, overlap_chars: int = 12
 def ocr_image_with_gemma(image_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) -> str:
     """Uses local Ollama Gemma multimodal vision to transcribe text from an image."""
     b64 = base64.b64encode(image_bytes).decode("utf-8")
+    active_model = model or DEFAULT_CHAT_MODEL
     payload = {
-        "model": model or DEFAULT_CHAT_MODEL,
+        "model": active_model,
         "stream": False,
-        "options": {"temperature": 0.0, "num_ctx": 8192},
+        "options": {"temperature": 0.0, "num_ctx": 4096},
         "messages": [
             {
                 "role": "user",
@@ -169,8 +171,9 @@ def ocr_image_with_gemma(image_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
             }
         ],
     }
+    timeout = httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=10.0)
     try:
-        with httpx.Client(timeout=120.0) as client:
+        with httpx.Client(timeout=timeout) as client:
             resp = client.post(f"{OLLAMA_BASE_URL}/api/chat", json=payload)
             if resp.status_code != 200:
                 raise RuntimeError(f"Ollama OCR returned {resp.status_code}: {resp.text}")
@@ -179,6 +182,10 @@ def ocr_image_with_gemma(image_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
     except httpx.ConnectError as exc:
         raise RuntimeError(
             f"Cannot connect to Ollama at {OLLAMA_BASE_URL} for OCR. Make sure Ollama is running."
+        ) from exc
+    except httpx.TimeoutException as exc:
+        raise RuntimeError(
+            f"Ollama OCR timed out using '{active_model}'. Check that Ollama is running smoothly, or try a text-based PDF/smaller image."
         ) from exc
 
 
@@ -208,7 +215,7 @@ def extract_text_from_pdf(file_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
                     ) from exc
                 fitz_doc = fitz.open(stream=file_bytes, filetype="pdf")
 
-            pix = fitz_doc[idx - 1].get_pixmap(dpi=200)
+            pix = fitz_doc[idx - 1].get_pixmap(dpi=140)
             png_bytes = pix.tobytes("png")
             ocr_text = ocr_image_with_gemma(png_bytes, model=model)
             if ocr_text:
