@@ -141,7 +141,9 @@ async def ingest_file(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=422, detail=str(exc) or exc.__class__.__name__)
+        detail = str(exc) or exc.__class__.__name__
+        print(f"[ingest_file] extraction failed for {filename}: {detail}")
+        raise HTTPException(status_code=422, detail=detail)
 
     if len(text.strip()) < 10:
         raise HTTPException(status_code=400, detail="Could not extract readable text from file.")

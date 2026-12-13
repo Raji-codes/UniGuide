@@ -1,3 +1,4 @@
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   BackendStatus,
   CategoryFilter,
@@ -381,11 +382,8 @@ async function extractPdfInBrowser(
   ollamaUrl: string,
   model: string,
 ): Promise<string> {
-  const [pdfjsLib, workerModule] = await Promise.all([
-    import('pdfjs-dist'),
-    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-  ]);
-  pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+  const pdfjsLib = await import('pdfjs-dist');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
   const buffer = await file.arrayBuffer();
   const pdfDoc = await pdfjsLib.getDocument({data: buffer}).promise;
   const pages: string[] = [];

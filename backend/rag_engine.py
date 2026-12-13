@@ -191,7 +191,7 @@ def ocr_image_with_gemma(image_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
 
 def extract_text_from_pdf(file_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) -> str:
     reader = PdfReader(io.BytesIO(file_bytes))
-    fitz_doc = None
+    pdf_doc = None
     pages: List[str] = []
 
     try:
@@ -202,29 +202,38 @@ def extract_text_from_pdf(file_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
                 pages.append(f"## Page {idx}\n{extracted}")
                 continue
 
-            # Page appears to be scanned / image-only: render via PyMuPDF and OCR with Gemma Vision
-            if fitz_doc is None:
+            # pypdf returned little/no text: open with PyMuPDF and try native text extraction first
+            if pdf_doc is None:
                 try:
-                    import fitz  # PyMuPDF
+                    import pymupdf
                 except ImportError as exc:
                     if extracted:
                         pages.append(f"## Page {idx}\n{extracted}")
                         continue
                     raise RuntimeError(
-                        "Scanned PDF detected, but pymupdf is not installed. Run: pip install -r requirements.txt"
+                        "Scanned or complex PDF detected, but pymupdf is not installed. Run: pip install -r requirements.txt"
                     ) from exc
-                fitz_doc = fitz.open(stream=file_bytes, filetype="pdf")
+                pdf_doc = pymupdf.open(stream=file_bytes, filetype="pdf")
 
-            pix = fitz_doc[idx - 1].get_pixmap(dpi=140)
+            mupdf_raw = (pdf_doc[idx - 1].get_text("text") or "").strip()
+            mupdf_extracted = re.sub(r"(?m)^\s*[•●▪◦‣]\s*", "- ", mupdf_raw)
+            if len(mupdf_extracted) >= 30:
+                pages.append(f"## Page {idx}\n{mupdf_extracted}")
+                continue
+
+            # Page is genuinely scanned / image-only: render via PyMuPDF and OCR with Gemma Vision
+            pix = pdf_doc[idx - 1].get_pixmap(dpi=140)
             png_bytes = pix.tobytes("png")
             ocr_text = ocr_image_with_gemma(png_bytes, model=model)
             if ocr_text:
                 pages.append(f"## Page {idx} (OCR)\n{ocr_text}")
+            elif mupdf_extracted:
+                pages.append(f"## Page {idx}\n{mupdf_extracted}")
             elif extracted:
                 pages.append(f"## Page {idx}\n{extracted}")
     finally:
-        if fitz_doc is not None:
-            fitz_doc.close()
+        if pdf_doc is not None:
+            pdf_doc.close()
 
     return "\n\n".join(pages)
 
