@@ -221,16 +221,27 @@ def extract_text_from_pdf(file_bytes: bytes, model: str = DEFAULT_CHAT_MODEL) ->
                 pages.append(f"## Page {idx}\n{mupdf_extracted}")
                 continue
 
-            # Page is genuinely scanned / image-only: render via PyMuPDF and OCR with Gemma Vision
-            pix = pdf_doc[idx - 1].get_pixmap(dpi=140)
-            png_bytes = pix.tobytes("png")
-            ocr_text = ocr_image_with_gemma(png_bytes, model=model)
-            if ocr_text:
-                pages.append(f"## Page {idx} (OCR)\n{ocr_text}")
-            elif mupdf_extracted:
-                pages.append(f"## Page {idx}\n{mupdf_extracted}")
-            elif extracted:
-                pages.append(f"## Page {idx}\n{extracted}")
+            best_text = mupdf_extracted or extracted
+            has_images = len(pdf_doc[idx - 1].get_images(full=False)) > 0
+            if not has_images:
+                if best_text:
+                    pages.append(f"## Page {idx}\n{best_text}")
+                continue
+
+            # Page is genuinely scanned / contains images: render via PyMuPDF and OCR with Gemma Vision
+            try:
+                pix = pdf_doc[idx - 1].get_pixmap(dpi=140)
+                png_bytes = pix.tobytes("png")
+                ocr_text = ocr_image_with_gemma(png_bytes, model=model)
+                if ocr_text:
+                    pages.append(f"## Page {idx} (OCR)\n{ocr_text}")
+                elif best_text:
+                    pages.append(f"## Page {idx}\n{best_text}")
+            except Exception:
+                if best_text:
+                    pages.append(f"## Page {idx}\n{best_text}")
+                elif not pages:
+                    raise
     finally:
         if pdf_doc is not None:
             pdf_doc.close()
