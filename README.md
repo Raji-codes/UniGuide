@@ -1,34 +1,82 @@
-# UniGuide — College Knowledge Assistant
+# UniGuide — Offline-First RAG College Knowledge Assistant
 
-**UniGuide** is an offline-first Retrieval-Augmented Generation (RAG) assistant designed for colleges and academic departments. It helps students and faculty query institutional documents (syllabi, timetables, notices, attendance policies, and placement guidelines), receive automatic 2-day deadline reminders, and manage knowledge base documents with role-based access control.
+**UniGuide** is a privacy-first Retrieval-Augmented Generation (RAG) workspace built for academic departments. It lets students and faculty upload circulars, handbooks, timetables, and notices directly to a local **ChromaDB** vector store, ask questions with streaming grounded answers and inline citations powered by **Ollama (`gemma4`)**, and receive **automatic daily 2-day deadline email reminders** via **Supabase Postgres**, **`pg_cron`**, and a **pure-Deno Gmail SMTPS Edge Function**.
+
+![React](https://img.shields.io/badge/React-19-1E3A8A?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.11+-009688?logo=fastapi&logoColor=white)
+![ChromaDB](https://img.shields.io/badge/Vector%20DB-ChromaDB-FF6F00)
+![Ollama](https://img.shields.io/badge/Local%20LLM-Ollama%20Gemma%204-0F172A)
+![Supabase](https://img.shields.io/badge/Auth%20%26%20Alerts-Supabase-3ECF8E?logo=supabase&logoColor=white)
 
 ---
 
-## Features
+## Demo & Screenshots
 
-- **Offline-First RAG Pipeline:** Streams grounded answers with inline source citations (`[Source 1]`, `[Source 2]`) powered by **Ollama (Gemma 4)** and **ChromaDB**.
-- **Automatic Graceful Fallbacks:**
-  1. **Full Stack Mode:** React frontend → FastAPI → ChromaDB → Ollama (`gemma4` + `nomic-embed-text`).
-  2. **Direct Ollama Mode:** Browser local vector/BM25 retrieval (`src/services/localVectorStore.ts`) → direct local Ollama streaming via Vite proxy (`/local-ollama`).
-  3. **Retrieval-Only Mode:** Returns matched source excerpts locally even if Ollama and FastAPI are stopped.
-- **PDF, Image OCR & Text Ingestion:** Parses digital PDFs (`PyMuPDF`/`pypdf` on backend, `pdfjs-dist` in browser) while preserving reading order and bullet lists, and uses Gemma Vision OCR for scanned PDFs and images (`.png`, `.jpg`, `.jpeg`, `.webp`).
-- **2-Day Deadline Reminders:** Automatically extracts upcoming dates from notices and uploaded documents, combines them with personal custom deadlines, and surfaces urgent reminders (due within 2 days) in a header badge, popover desk, and dismissible alert banner.
-- **Role-Based Authentication (Supabase):**
-  - Email & Password sign-in / sign-up (with optional Google OAuth when enabled in Supabase).
-  - **Student** role (with semester selector) and **Faculty** role (unlocks uploading, pasting, re-indexing, and deleting knowledge base documents).
-  - Per-user chat history isolation in `localStorage`.
-- **Category Filtering & Theme Support:** Filter queries across `Syllabus`, `Timetable`, `Notices`, `Attendance`, and `Placements`, with light and dark modes.
+> 🎥 **[Watch 90-Second Demo Video](YOUR_DEMO_VIDEO_LINK_HERE)** *(Replace with Loom / YouTube / Drive link)*
+
+| Grounded RAG Chat & Citations | Knowledge Base & PDF Ingestion | Automatic 2-Day Email Alerts |
+| :---: | :---: | :---: |
+| ![Chat Demo](docs/screenshots/chat-citations.png) | ![Upload Demo](docs/screenshots/knowledge-base.png) | ![Email Alert Demo](docs/screenshots/email-alert.png) |
+
+---
+
+## System Architecture
+
+UniGuide intentionally separates **local document privacy** from **lightweight cloud scheduling**: institutional PDFs and embeddings never leave your machine, while Supabase securely manages authentication and automated daily deadline emails.
+
+```mermaid
+flowchart LR
+    subgraph Local["Local Machine (Offline-First AI & Documents)"]
+        UI["React 19 + Vite + Tailwind CSS\n(:3000)"]
+        API["FastAPI + Uvicorn\n(:8000)"]
+        PDF["Hybrid Extractor\nPyMuPDF + pypdf + Gemma 4 OCR"]
+        OL["Ollama Local Runtime\n(:11434 · gemma4 + nomic-embed-text)"]
+        DB[("ChromaDB on Disk\nbackend/chroma_db")]
+
+        UI -->|"SSE /chat & /ingest/file"| API
+        UI -.->|"Fallback: Direct Ollama / LocalStorage"| OL
+        API --> PDF
+        PDF -->|"Scanned pages (140 DPI)"| OL
+        API -->|"Embeddings + Streaming"| OL
+        API <-->|"Vector Upsert & Retrieval"| DB
+    end
+
+    subgraph Cloud["Supabase Cloud (Auth & Daily Alerts)"]
+        AUTH["Supabase Auth\n(Email/Password + Google OAuth)"]
+        PG[("Postgres: deadline_reminders\n(RLS: auth.uid() = user_id)")]
+        CRON["pg_cron Daily Job\n(08:00 AM IST)"]
+        EF["Edge Function\n(Pure-Deno TLS SMTP)"]
+        MAIL["Student / Faculty Gmail Inbox"]
+
+        UI -->|"JWT Session"| AUTH
+        UI -->|"Sync 2-Day Deadlines"| PG
+        CRON -->|"Bearer CRON_SECRET"| EF
+        PG -->|"Query due <= 2 days\n& last_emailed_on != today"| EF
+        EF -->|"smtp.gmail.com:465"| MAIL
+    end
+```
+
+---
+
+## Key Engineering Highlights
+
+- **Hybrid Digital + Scanned PDF Pipeline:** Extracts selectable text rapidly via `pypdf` and `PyMuPDF` (`get_text`), automatically detects genuinely scanned/image-only PDF pages (`get_images`), renders them at `140 DPI`, and runs local **Gemma 4 Vision OCR** on a non-blocking FastAPI threadpool.
+- **3-Tier Graceful Fallback Engine:**
+  1. **Full-Stack Mode:** React → FastAPI → ChromaDB (`nomic-embed-text`) → Ollama (`gemma4`).
+  2. **Direct Ollama Mode:** Browser `pdfjs-dist` + local BM25/chunk retrieval → direct local Ollama streaming via Vite proxy.
+  3. **Retrieval-Only Mode:** Returns ranked source excerpts locally even when both FastAPI and Ollama are stopped.
+- **Automatic Daily Email Alerts with Deduplication:** Extracts upcoming academic deadlines from uploaded documents and custom reminders, syncs them to Supabase Postgres protected by Row-Level Security (RLS), and dispatches one grouped HTML digest per user via a pure-Deno `Deno.connectTls` Gmail SMTPS Edge Function—deduplicated per deadline per day via `last_emailed_on`.
+- **Self-Healing Vector Store Initialization:** Handles `.seeded` state tracking so deleted default handbooks aren't resurrected on restart, and detects embedding dimension mismatches (`384` fallback vs. `768` `nomic-embed-text`) cleanly.
 
 ---
 
 ## Tech Stack
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide Icons, `pdfjs-dist`
-- **Authentication:** Supabase Auth (`@supabase/supabase-js`)
-- **Backend API:** FastAPI, Uvicorn, Pydantic
-- **Vector Store & Embeddings:** ChromaDB, Ollama (`nomic-embed-text`)
-- **LLM & Vision OCR:** Ollama (`gemma4`)
-- **Document Parsing:** PyMuPDF (`pymupdf`), `pypdf`, `pdfjs-dist`
+- **Backend API:** FastAPI, Uvicorn, Pydantic, `httpx`, `run_in_threadpool`
+- **AI & Vector Store:** Ollama (`gemma4`, `nomic-embed-text`), ChromaDB (`PersistentClient`), `pymupdf`, `pypdf`
+- **Auth, Database & Scheduling:** Supabase Auth (Email/Password + Google OAuth), Supabase Postgres with RLS, `pg_cron` + `pg_net`, Supabase Edge Functions (Deno)
 
 ---
 
@@ -37,35 +85,34 @@
 ```text
 .
 ├── backend/
-│   ├── data/                     # Built-in sample department markdown corpus
-│   │   ├── 01_mca_syllabus.md
-│   │   ├── 02_mca_timetable.md
-│   │   ├── 03_department_notices.md
-│   │   ├── 04_attendance_policy.md
-│   │   └── 05_placement_guidelines.md
-│   ├── ingest.py                 # Standalone corpus ingestion script
-│   ├── main.py                   # FastAPI app & SSE streaming endpoints
-│   ├── rag_engine.py             # ChromaDB retrieval, PDF/OCR extraction, Ollama streaming
+│   ├── data/                     # Built-in sample department corpus (.md)
+│   ├── ingest.py                 # Standalone corpus ingestion CLI
+│   ├── main.py                   # FastAPI endpoints & SSE streaming
+│   ├── rag_engine.py             # ChromaDB retrieval, hybrid PDF/OCR, Ollama streaming
 │   └── requirements.txt          # Python dependencies
+├── supabase/
+│   ├── schema.sql                # deadline_reminders table, RLS policies, grants & pg_cron
+│   └── functions/
+│       └── send-deadline-reminders/
+│           └── index.ts          # Pure-Deno Gmail SMTPS Edge Function
 ├── src/
 │   ├── components/
-│   │   ├── AuthScreen.tsx        # Supabase Sign In / Sign Up screen
-│   │   ├── DeadlinesPopover.tsx  # Upcoming & 2-day urgent deadlines desk
-│   │   ├── KnowledgeBaseView.tsx # Document browser, upload, OCR & re-index manager
-│   │   ├── MarkdownRenderer.tsx  # Formatted assistant & source markdown renderer
-│   │   ├── MessageItem.tsx       # Chat message bubble & expandable citations
-│   │   └── Sidebar.tsx           # Chat history, theme toggle, account footer
+│   │   ├── AuthScreen.tsx        # Email/Password + Google OAuth sign-in screen
+│   │   ├── DeadlinesPopover.tsx  # 2-day urgent alerts, custom deadlines & email toggle
+│   │   ├── KnowledgeBaseView.tsx # Upload PDFs/images, post notices & manage documents
+│   │   ├── MarkdownRenderer.tsx  # Formatted responses & source rendering
+│   │   ├── MessageItem.tsx       # Streaming message bubbles & inline citations
+│   │   └── Sidebar.tsx           # Per-user chat history & role badge
 │   ├── data/                     # Client-side default knowledge corpus mirror
-│   ├── lib/
-│   │   └── supabase.ts           # Supabase client & user profile extraction
+│   ├── lib/supabase.ts           # Supabase client & user profile helpers
 │   ├── services/
-│   │   ├── deadlineService.ts    # Deadline extraction, filtering & 2-day alerts
-│   │   ├── localVectorStore.ts   # Browser-side fallback chunking & retrieval
-│   │   └── ragClient.ts          # Engine probing, PDF parsing, RAG streaming client
-│   ├── types/                    # Shared TypeScript interfaces
-│   ├── App.tsx                   # Main workspace, auth gate, chat & banner state
-│   └── main.tsx                  # React entry point
-├── .env.example                  # Environment variable template
+│   │   ├── deadlineEmailSync.ts  # Supabase deadline sync & auto-alert trigger
+│   │   ├── deadlineService.ts    # Date extraction & urgency classification
+│   │   ├── localVectorStore.ts   # Browser fallback chunking & retrieval
+│   │   └── ragClient.ts          # Engine probing, browser PDF parsing & SSE client
+│   ├── App.tsx                   # Main workspace, auth gate & theme state
+│   └── main.tsx                  # Entry point
+├── .env.example                  # Frontend environment variable template
 ├── package.json
 └── vite.config.ts                # Vite configuration & /local-ollama dev proxy
 ```
@@ -77,29 +124,25 @@
 ### Prerequisites
 
 - **Node.js** 20+ and **npm**
-- **Python** 3.10+ (for the FastAPI + ChromaDB backend)
-- **Ollama** installed locally (for Gemma 4 generation & embeddings)
-- A **Supabase** project (for user authentication)
+- **Python** 3.10+
+- **Ollama** installed locally
+- A **Supabase** project (for Auth, `deadline_reminders`, and Edge Functions)
 
-### 1. Clone the Repository
+### 1. Clone & Configure Environment
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/<your-username>/UniGuide.git
 cd UniGuide
 ```
 
-### 2. Configure Environment Variables
-
-Copy `.env.example` to `.env` in the project root and add your Supabase project URL and publishable (`anon`) key:
+Copy `.env.example` to `.env` and add your Supabase project details:
 
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-publishable-key
 ```
 
-> **Note:** Email & Password authentication works out of the box once these two variables are set. If you also want **Continue with Google**, enable the Google provider in **Supabase → Authentication → Sign In / Providers** and configure your Google Cloud OAuth Client ID and redirect URI (`https://<your-project-id>.supabase.co/auth/v1/callback`).
-
-### 3. Pull & Start Local Ollama Models
+### 2. Pull Local Models in Ollama
 
 ```bash
 ollama pull gemma4
@@ -107,25 +150,22 @@ ollama pull nomic-embed-text
 OLLAMA_ORIGINS="*" ollama serve
 ```
 
-### 4. Start the Python RAG Backend (Recommended)
+### 3. Start the FastAPI + ChromaDB Backend
 
 ```bash
 cd backend
 python -m venv .venv
 
-# macOS / Linux:
-source .venv/bin/activate
 # Windows (PowerShell):
-# .venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+# source .venv/bin/activate
 
 pip install -r requirements.txt
-python ingest.py   # Optional: pre-index backend/data/*.md into ./chroma_db
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-The FastAPI backend runs at `http://localhost:8000` and automatically indexes `backend/data/*.md` into ChromaDB on startup if empty. You can replace the sample files in `backend/data/` or upload new PDFs, images, and Markdown files directly from the **Knowledge Base** view as a Faculty user.
-
-### 5. Install Frontend Dependencies & Run Vite
+### 4. Start the React Frontend
 
 In a new terminal at the project root:
 
@@ -134,7 +174,17 @@ npm install
 npm run dev
 ```
 
-Open **`http://localhost:3000`** in your browser.
+Open **`http://localhost:3000`**.
+
+### 5. Enable Daily Email Alerts (Supabase)
+
+1. Run `supabase/schema.sql` in **Supabase Dashboard → SQL Editor** (creates `deadline_reminders`, RLS policies, and grants).
+2. Deploy the Edge Function (`send-deadline-reminders`) with **Enforce JWT Verification** turned **OFF** (the function verifies either `CRON_SECRET` or the user's Supabase JWT).
+3. Add Edge Function Secrets in Supabase:
+   - `GMAIL_USER` — sender Gmail address
+   - `GMAIL_APP_PASSWORD` — 16-character Google App Password (with 2-Step Verification enabled)
+   - `CRON_SECRET` — shared secret used by `pg_cron`
+4. Uncomment and run the `pg_cron` block at the bottom of `supabase/schema.sql` with your `CRON_SECRET`.
 
 ---
 
@@ -143,21 +193,21 @@ Open **`http://localhost:3000`** in your browser.
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Checks ChromaDB chunk count and Ollama reachability |
-| `GET` | `/api/documents` | Lists all indexed knowledge base documents |
+| `GET` | `/api/documents` | Lists all indexed documents and chunks in ChromaDB |
 | `POST` | `/api/chat` | Streams grounded RAG answers via Server-Sent Events (SSE) |
 | `GET` | `/api/search` | Vector similarity search without LLM generation |
 | `POST` | `/api/ingest/text` | Indexes pasted Markdown/text notices into ChromaDB |
-| `POST` | `/api/ingest/file` | Uploads and indexes `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.md`, `.txt`, `.csv` |
-| `POST` | `/api/ingest/reindex` | Re-indexes all default files in `backend/data/` |
+| `POST` | `/api/ingest/file` | Extracts & indexes `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.md`, `.txt`, `.csv` |
+| `POST` | `/api/ingest/reindex` | Restores and re-indexes default handbooks from `backend/data/` |
 | `DELETE` | `/api/documents/{doc_id}` | Removes a document and its chunks from ChromaDB |
 
 ---
 
-## Available Scripts
+## Scripts
 
-| Script | Description |
+| Command | Description |
 | :--- | :--- |
-| `npm run dev` | Starts the Vite development server on port `3000` |
-| `npm run build` | Builds the production bundle into `dist/` |
+| `npm run dev` | Runs the Vite dev server on port `3000` |
+| `npm run build` | Builds the production bundle to `dist/` |
 | `npm run preview` | Previews the production build locally |
 | `npm run lint` | Runs TypeScript type-checking (`tsc --noEmit`) |
