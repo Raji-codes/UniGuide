@@ -284,7 +284,58 @@ def upsert_document(
         for i, c in enumerate(chunks)
     ]
 
-    collection.upsert(ids=ids, documents=documents, metadatas=metadatas)
+    try:
+        collection.upsert(ids=ids, documents=documents, metadatas=metadatas)
+    except Exception as exc:
+        msg = str(exc)
+        if "dimension" in msg.lower():
+            seed_ids = {
+                p.stem
+                for p in (Path(__file__).parent / "data").glob("*")
+                if p.suffix.lower() in {".md", ".txt"}
+            }
+            existing_rows = collection.get(include=["metadatas", "documents"])
+            existing_metas = existing_rows.get("metadatas") or []
+            existing_docs = existing_rows.get("documents") or []
+            existing_doc_ids = {
+                str(m.get("doc_id", "")) for m in existing_metas if m
+            }
+            if existing_doc_ids.issubset(seed_ids):
+                # Rebuild default seed collection with the active embedding dimension (e.g., 768-dim nomic-embed-text)
+                preserved: Dict[str, Dict[str, Any]] = {}
+                for meta, text in zip(existing_metas, existing_docs):
+                    if not meta:
+                        continue
+                    eid = str(meta.get("doc_id", ""))
+                    if eid not in preserved:
+                        preserved[eid] = {
+                            "title": meta.get("title", eid),
+                            "category": meta.get("category", "Notices"),
+                            "source_file": meta.get("source_file", f"{eid}.md"),
+                            "chunks": [],
+                        }
+                    preserved[eid]["chunks"].append((int(meta.get("chunk_index", 0)), text))
+
+                _client.delete_collection(COLLECTION_NAME)
+                collection = get_collection()
+                for eid, info in preserved.items():
+                    info["chunks"].sort(key=lambda item: item[0])
+                    combined_text = "\n\n".join(t for _, t in info["chunks"])
+                    upsert_document(
+                        doc_id=eid,
+                        title=str(info["title"]),
+                        category=str(info["category"]),
+                        source_file=str(info["source_file"]),
+                        raw_text=combined_text,
+                    )
+                collection = get_collection()
+                collection.upsert(ids=ids, documents=documents, metadatas=metadatas)
+                return len(chunks)
+
+            raise RuntimeError(
+                f"{msg}. Reset backend/chroma_db once (or ensure Ollama with nomic-embed-text is running) so all documents use matching embedding dimensions."
+            ) from exc
+        raise
     return len(chunks)
 
 
