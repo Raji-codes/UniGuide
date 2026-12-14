@@ -11,16 +11,6 @@
 
 ---
 
-## Demo & Screenshots
-
-> 🎥 **[Watch 90-Second Demo Video](YOUR_DEMO_VIDEO_LINK_HERE)** *(Replace with Loom / YouTube / Drive link)*
-
-| Grounded RAG Chat & Citations | Knowledge Base & PDF Ingestion | Automatic 2-Day Email Alerts |
-| :---: | :---: | :---: |
-| ![Chat Demo](docs/screenshots/chat-citations.png) | ![Upload Demo](docs/screenshots/knowledge-base.png) | ![Email Alert Demo](docs/screenshots/email-alert.png) |
-
----
-
 ## System Architecture
 
 UniGuide intentionally separates **local document privacy** from **lightweight cloud scheduling**: institutional PDFs and embeddings never leave your machine, while Supabase securely manages authentication and automated daily deadline emails.
@@ -131,7 +121,7 @@ flowchart LR
 ### 1. Clone & Configure Environment
 
 ```bash
-git clone https://github.com/<your-username>/UniGuide.git
+git clone https://github.com/Raji-codes/UniGuide.git
 cd UniGuide
 ```
 
